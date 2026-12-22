@@ -14,19 +14,19 @@ aberta=; for n in 1 2 3; do if timeout 10 bash -c 'exec 3<>"/dev/tcp/$0/21"' "$S
 [ -n "$aberta" ] || { echo "::warning::O FTP não aceitou conexão desta máquina"; exit 1; }
 
 esc () { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+# Sempre com TLS: a Hostinger deixa de aceitar FTP sem criptografia em 6/1/2027.
+# -k: o certificado é de *.hstgr.io e aqui o host é um IP, então ele não é conferido.
 envia () { # a senha entra pela entrada padrão, fora da linha de comando
-  local f=$1; shift
+  local f=$1
   printf 'user = "%s:%s"\n' "$(esc "$U")" "$(esc "$P")" |
-    curl -sS -K - "$@" --ftp-pasv --disable-epsv --ftp-create-dirs --connect-timeout 15 --max-time 60 -T "site/$f" "ftp://$S/%2F${PASTA#/}$f" 2> erro.txt
+    curl -sS -K - --ssl-reqd -k --ftp-pasv --disable-epsv --ftp-create-dirs --connect-timeout 15 --max-time 60 -T "site/$f" "ftp://$S/%2F${PASTA#/}$f" 2> erro.txt
 }
 for f in dados.js arte.js mapa.js som.js rede.js jogo.js salas.php index.html teste.html .htaccess; do
   case "$f" in *.js) if curl -sf --max-time 20 "$SITE$f?x=$GITHUB_RUN_ID$RANDOM" -o atual && cmp -s atual "site/$f"; then echo "$f: já está igual"; continue; fi;; esac
   ok=
   for n in 1 2 3 4 5 6; do
-    # ímpares: FTP com TLS (o certificado não é conferido, porque o host é um IP); pares: FTP comum
-    if [ $((n % 2)) = 1 ]; then modo=TLS; envia "$f" --ssl-reqd -k && ok=1; else modo=comum; envia "$f" && ok=1; fi
-    if [ -n "$ok" ]; then echo "$f: enviado (tentativa $n, $modo)"; break; fi
-    echo "$f: falhou (tentativa $n, $modo): $(cat erro.txt)"; sleep $((n * 3))
+    if envia "$f"; then ok=1; echo "$f: enviado (tentativa $n)"; break; fi
+    echo "$f: falhou (tentativa $n): $(cat erro.txt)"; sleep $((n * 3))
   done
   [ -n "$ok" ] || { echo "::warning::Não consegui enviar $f: $(head -c 300 erro.txt | tr '\n' ' ')"; exit 1; }
 done
