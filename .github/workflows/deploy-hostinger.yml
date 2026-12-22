@@ -1,13 +1,13 @@
 name: Publicar no Hostinger
 
 # Mesmo esquema do MTG deck builder: roda a cada push na main que mexa na página, ou à mão (Actions → Run workflow).
-# Envia SÓ a página (HTML e JS); o servidor PHP do multiplayer precisa de um VPS (veja README.md).
+# Envia SÓ a página (HTML, JS e salas.php); servidor.php e src/ só rodam em VPS (veja README.md).
 # Secrets do repositório, com os mesmos valores do premodern: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD.
 # Variável opcional (aba Variables), quando o VPS existir: WS_URL, ex.: wss://jogo.seudominio.com/ws
 on:
   push:
     branches: [main]
-    paths: ['*.html', '*.js', 'hospedagem/htaccess', '.github/workflows/deploy-hostinger.yml']
+    paths: ['*.html', '*.js', 'salas.php', 'hospedagem/htaccess', '.github/workflows/deploy-hostinger.yml']
   workflow_dispatch:
 
 concurrency:
@@ -38,7 +38,7 @@ jobs:
         env:
           WS_URL: ${{ vars.WS_URL }}
         run: |
-          mkdir site && cp index.html dados.js arte.js mapa.js som.js rede.js jogo.js site/ && cp hospedagem/htaccess site/.htaccess
+          mkdir site && cp index.html dados.js arte.js mapa.js som.js rede.js jogo.js salas.php teste.html site/ && cp hospedagem/htaccess site/.htaccess
           V="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
           sed -i -E "s#(<meta name=\"servidor\" content=\")#\1$WS_URL#; s#(src=\"[a-z]+\.js)\"#\1?v=$V\"#" site/index.html
           grep -E 'servidor"|script src' site/index.html
@@ -56,7 +56,7 @@ jobs:
             printf 'user = "%s:%s"\n' "$(esc "$U")" "$(esc "$P")" |
               curl -sS -K - --ftp-pasv --disable-epsv --ftp-create-dirs --connect-timeout 15 --max-time 60 -T "site/$1" "ftp://$S/%2F${PASTA#/}$1"
           }
-          for f in dados.js arte.js mapa.js som.js rede.js jogo.js index.html .htaccess; do
+          for f in dados.js arte.js mapa.js som.js rede.js jogo.js salas.php index.html teste.html .htaccess; do
             ok=
             for n in 1 2 3 4 5 6 7 8; do
               if envia "$f"; then ok=1; echo "$f enviado (tentativa $n)"; break; fi

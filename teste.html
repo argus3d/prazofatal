@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste de conexão · Prazo Fatal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sol:#f6cf1c;--papel:#f4f1ea}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#14164a;color:var(--papel);font:500 20px/1.45 "Barlow Condensed","Arial Narrow",sans-serif}
+main{max-width:620px;margin:auto;padding:28px 20px 60px}
+h1,h2,#cod{font-family:Bungee,Impact,sans-serif;font-weight:400}h1{font-size:clamp(32px,8vw,48px);line-height:1;margin:0}h2{font-size:21px;margin:30px 0 8px}
+.fita{height:10px;margin:14px 0;background:linear-gradient(90deg,var(--sol),#1f8a3b 28%,#12a08a 42%,#1f6fc4 58%,#2b2f86 72%,#c81d5a 88%,#f0542d)}
+p{margin:0 0 12px}button,input{font:inherit;min-height:46px}
+button{border:0;background:var(--sol);color:#15163d;font-weight:700;padding:8px 20px;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+input{width:130px;text-transform:uppercase;background:#0f1033;color:var(--papel);border:2px solid #7b7fc0;padding:6px 12px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#cod{font-size:52px;letter-spacing:.12em;color:var(--sol);line-height:1.1}
+.r{border-left:8px solid #7b7fc0;background:#0f1033;padding:12px 16px;margin:10px 0}.bom{border-color:#2fbf5a}.meio{border-color:var(--sol)}.ruim{border-color:#f0542d}
+.r b{display:block;font-size:23px}small{font-size:16px;opacity:.85}
+</style></head><body><main>
+<h1>Teste de conexão</h1><div class="fita"></div>
+<p>Descubra se duas pessoas em redes diferentes conseguem jogar Prazo Fatal juntas.</p>
+<h2>1. Sua rede</h2><div class="r" id="rede" role="status">Verificando…</div>
+<h2>2. Teste com outra pessoa</h2>
+<div id="escolha"><p>Uma pessoa cria o teste e manda o código. A outra digita o código nesta mesma página.</p>
+<p><button id="cria">Criar teste</button></p>
+<form id="entra"><label for="c">Tenho um código</label><input id="c" maxlength="4" autocomplete="off"><button>Conectar</button></form></div>
+<div id="espera" hidden><p>Passe este código:</p><div id="cod"></div><p><button id="copia">Copiar link</button></p></div>
+<div class="r" id="res" role="status" hidden></div>
+<p><button id="outra" hidden>Testar de novo</button></p>
+<p><small>Para se conectarem, os dois navegadores ficam sabendo o IP um do outro, e servidores do Google e da Cloudflare ajudam a descobrir esse IP. Deixe a página aberta e visível durante o teste.</small></p>
+</main><script>
+const $ = id => document.getElementById(id), dorme = ms => new Promise(r => setTimeout(r, ms));
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
+const mostra = (el, cor, titulo, texto) => { el.hidden = false; el.className = 'r ' + cor; const b = document.createElement('b'); b.textContent = titulo; el.replaceChildren(b, texto); };
+async function api(m) { const r = await fetch('salas.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) }), j = await r.json().catch(() => ({ erro: 'O servidor respondeu algo estranho (' + r.status + ').' })); if (j.erro) throw Error(j.erro); return j; }
+const pronto = (pc, ms = 4000) => new Promise(ok => { if (pc.iceGatheringState == 'complete') return ok(); setTimeout(ok, ms); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState == 'complete' && ok()); });
+
+// 1. O que a rede desta pessoa permite, sem precisar de mais ninguém
+let minhaRede = '?';
+(async () => {
+  try {
+    const pc = new RTCPeerConnection(ICE), portas = new Map(); pc.createDataChannel('x');
+    pc.onicecandidate = e => { const c = e.candidate; if (c && c.type == 'srflx') { const k = c.relatedPort + '|' + c.address; portas.set(k, (portas.get(k) || new Set()).add(c.port)); } };
+    await pc.setLocalDescription(await pc.createOffer()); await pronto(pc, 6000); pc.close();
+    if (!portas.size) { minhaRede = 'bloqueada'; mostra($('rede'), 'ruim', 'Rede bloqueada', 'Ela não deixa sair o tipo de tráfego usado na conexão direta (UDP). Aqui, provavelmente vai ser preciso um retransmissor.'); }
+    else if ([...portas.values()].some(s => s.size > 1)) { minhaRede = 'restrita'; mostra($('rede'), 'meio', 'Rede restrita', 'Pode funcionar, dependendo da rede da outra pessoa. Faça o teste abaixo.'); }
+    else { minhaRede = 'boa'; mostra($('rede'), 'bom', 'Rede boa', 'Ela permite conexão direta. Agora teste com outra pessoa.'); }
+  } catch (e) { mostra($('rede'), 'ruim', 'Navegador sem suporte', 'Use uma versão atual do Chrome, Edge, Firefox ou Safari.'); }
+})();
+
+// 2. Conexão de verdade
+let vez = 0;
+function novaPc(aberto) { const pc = new RTCPeerConnection(ICE); const usa = ch => { ch.binaryType = 'arraybuffer'; ch.onopen = () => aberto(pc, ch); }; pc.ondatachannel = e => usa(e.channel); return { pc, usa }; }
+const falhou = m => { vez++; $('espera').hidden = true; $('outra').hidden = false; mostra($('res'), 'ruim', 'Não conectou', m); };
+const semLigacao = () => falhou('As duas páginas se acharam, mas as redes não deixaram ligar uma na outra. Sua rede: ' + minhaRede + '. Mande um print desta tela.');
+async function mede(pc, ch) { // 30 pacotes por segundo, como no jogo, por 8 segundos
+  vez++; $('espera').hidden = true; mostra($('res'), 'meio', 'Conectou! Medindo o atraso…', 'Leva 8 segundos.'); const ida = [], N = 240; let fechou = false; ch.onclose = () => fechou = true;
+  ch.onmessage = e => { const d = new DataView(e.data); if (d.getUint8(0) == 1) { d.setUint8(0, 2); if (ch.readyState == 'open') ch.send(e.data); } else ida.push(performance.now() - d.getFloat64(1)); };
+  for (let i = 0; i < N && !fechou; i++) { const d = new DataView(new ArrayBuffer(20)); d.setUint8(0, 1); d.setFloat64(1, performance.now()); if (ch.readyState == 'open') ch.send(d.buffer); await dorme(33); } await dorme(1500);
+  if (ida.length < 20) { falhou('A conexão abriu, mas quase nada chegou. Tente de novo.'); return; }
+  ida.sort((a, b) => a - b); const med = Math.round(ida[ida.length >> 1]), p95 = Math.round(ida[ida.length * .95 | 0]), perda = Math.max(0, Math.round((1 - ida.length / N) * 100));
+  let tipo = ''; const st = await pc.getStats(), par = [...st.values()].find(s => s.type == 'candidate-pair' && s.nominated && s.state == 'succeeded'); if (par) tipo = (st.get(par.localCandidateId)?.candidateType || '?') + '/' + (st.get(par.remoteCandidateId)?.candidateType || '?');
+  const bom = med < 90 && perda < 4, ok = med < 180 && perda < 10; mostra($('res'), bom ? 'bom' : ok ? 'meio' : 'ruim', bom ? 'Ótimo para jogar' : ok ? 'Dá para jogar' : 'Conecta, mas está lento', `Ida e volta: ${med} ms (pior caso comum: ${p95} ms). Pacotes perdidos: ${perda}%. Ligação: ${tipo}. Mande um print desta tela.`);
+  $('outra').hidden = false; // o canal segue aberto para a outra pessoa terminar a medição dela
+}
+async function escuta(s, minha, aoChegar, ate) { while (vez == minha && Date.now() < ate) { const r = await api({ t: 'le', ...s }); for (const m of r.m) await aoChegar(m); await dorme(1200); } return vez == minha; }
+
+$('cria').onclick = async () => {
+  const minha = ++vez; $('escolha').hidden = true;
+  try {
+    const s = await api({ t: 'cria' }); $('cod').textContent = s.sala; $('espera').hidden = false; mostra($('res'), '', 'Esperando a outra pessoa…', 'O código vale por 10 minutos.');
+    const venceu = await escuta(s, minha, async m => {
+      const { pc } = novaPc(mede); await pc.setRemoteDescription(JSON.parse(m.d)); await pc.setLocalDescription(await pc.createAnswer()); await pronto(pc); await api({ t: 'manda', ...s, para: m.de, d: JSON.stringify(pc.localDescription) });
+      mostra($('res'), 'meio', 'A outra pessoa chegou', 'Ligando os dois navegadores…'); setTimeout(() => { if (vez == minha) semLigacao(); }, 25000);
+    }, Date.now() + 600000); if (venceu) falhou('Ninguém entrou em 10 minutos. Crie outro teste.');
+  } catch (e) { falhou(e.message); }
+};
+async function conecta(cod) {
+  const minha = ++vez; $('escolha').hidden = true; mostra($('res'), 'meio', 'Conectando…', 'Pode levar até 30 segundos.');
+  try {
+    const s = await api({ t: 'entra', sala: cod }), { pc, usa } = novaPc(mede); usa(pc.createDataChannel('jogo', { ordered: false, maxRetransmits: 0 }));
+    await pc.setLocalDescription(await pc.createOffer()); await pronto(pc); await api({ t: 'manda', ...s, para: 0, d: JSON.stringify(pc.localDescription) });
+    let veio = false; const venceu = await escuta(s, minha, async m => { veio = true; await pc.setRemoteDescription(JSON.parse(m.d)); }, Date.now() + 30000);
+    if (venceu) veio ? semLigacao() : falhou('Quem criou o teste não respondeu. A página dela precisa ficar aberta e visível.');
+  } catch (e) { falhou(e.message); }
+}
+$('entra').onsubmit = e => { e.preventDefault(); const c = $('c').value.trim(); if (c) conecta(c); };
+$('copia').onclick = async () => { const u = location.origin + location.pathname + '?c=' + $('cod').textContent; try { await navigator.clipboard.writeText(u); $('copia').textContent = 'Link copiado'; } catch (e) { prompt('Copie o link:', u); } };
+$('outra').onclick = () => location.href = location.pathname;
+const c0 = new URLSearchParams(location.search).get('c'); if (c0) $('c').value = c0.slice(0, 4);
+</script></body></html>
