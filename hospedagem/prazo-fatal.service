@@ -1,0 +1,16 @@
+# /etc/systemd/system/prazo-fatal.service
+[Unit]
+Description=Servidor do Prazo Fatal
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/opt/prazo-fatal
+# Só é preciso se a página ficar em outro domínio:
+Environment=PRAZO_ORIGENS=https://SEUDOMINIO.com
+ExecStart=/usr/bin/php -d opcache.enable_cli=1 -d opcache.jit_buffer_size=64M -d opcache.jit=tracing servidor.php 8080 127.0.0.1
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Prazo Fatal</title>
+<!-- Endereço do servidor PHP, ex.: wss://jogo.seudominio.com/ws. Vazio = o mesmo endereço desta página. -->
+<meta name="servidor" content="">
+<meta name="claude:search" content="Jogo de tiro em primeira pessoa (FPS) retrô em 3D, no espírito dos shooters dos anos 90. O jogador percorre um escritório aberto de produção de videoaulas tomado por monstros, encontra um crachá, abre o estúdio de gravação e enfrenta um chefão. Gráficos pixelados, armas de escritório, segredos, mapa e controles de teclado, mouse e toque.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Paleta vinda da fita do mural: amarelo, verde, azul, marinho, magenta, laranja */
+:root{color-scheme:dark;--sol:#f6cf1c;--verde:#1f8a3b;--azul:#1f6fc4;--noite:#1b1d4d;--magenta:#c81d5a;--laranja:#f0542d;--papel:#f4f1ea;
+--fita:linear-gradient(90deg,var(--sol),var(--verde) 28%,#12a08a 42%,var(--azul) 58%,#2b2f86 72%,var(--magenta) 88%,var(--laranja))}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0f1033;color:var(--papel);font:500 18px/1.4 "Barlow Condensed",Arial Narrow,sans-serif}
+h1,h2,.d{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0}
+button,input{font:inherit}button{cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#jogo{position:fixed;inset:0;user-select:none;-webkit-user-select:none;touch-action:none}
+#gl,#over{position:absolute;left:0;top:0;width:100%;height:calc(100% - 76px);image-rendering:pixelated}
+#over{pointer-events:none}
+#flash{position:absolute;inset:0 0 76px;pointer-events:none;opacity:0}
+#msg{position:absolute;top:14px;left:16px;right:16px;font-size:20px;font-weight:700;text-shadow:0 2px 0 #000;pointer-events:none}
+#fala{position:absolute;left:0;right:0;bottom:100px;text-align:center;font-size:24px;color:var(--sol);text-shadow:0 2px 0 #000,0 0 8px #000;pointer-events:none;padding:0 12px}
+#chefe{position:absolute;top:52px;left:50%;width:min(520px,80%);transform:translateX(-50%);text-align:center;text-shadow:0 2px 0 #000;pointer-events:none}
+#chefe i{display:block;height:14px;background:#000a;border:2px solid var(--papel)}#chefe b{display:block;height:100%;background:var(--azul);width:100%}
+#hud{position:absolute;left:0;right:0;bottom:0;height:76px;background:var(--noite);display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,40px);padding:6px 10px 0}
+#hud::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--fita)}
+#rede{position:absolute;right:16px;bottom:84px;font-size:16px;font-weight:700;text-shadow:0 2px 0 #000;pointer-events:none}
+#hud div{text-align:center;line-height:1;white-space:nowrap}#hud small{display:block;font-size:15px;margin-top:3px}
+#hud .d{font-size:clamp(20px,5vw,32px)}#cara{width:62px;height:62px;image-rendering:pixelated;background:#0d0e2c}
+#chaves{display:flex;gap:6px;justify-content:center}#cracha,#chaveh{width:22px;height:30px;border-radius:3px;border:2px dashed #7b7fc0;}#cracha.tem,#chaveh.tem{background:var(--sol);border:2px solid #fff}
+@media(max-width:560px){.lg{display:none}}
+#toque{position:absolute;inset:0 0 76px;pointer-events:none}
+#toque button{position:absolute;pointer-events:auto;border:2px solid #fff9;background:#1b1d4daa;color:#fff;border-radius:50%;width:60px;height:60px;font-weight:700;font-size:15px;padding:0;touch-action:none}
+</style>
+<div id="jogo">
+<canvas id="gl"></canvas><canvas id="over"></canvas><div id="flash"></div>
+<div id="msg" role="status"></div><div id="fala"></div><div id="rede" hidden></div>
+<div id="chefe" hidden><span class="d">Tela Azul</span><i><b id="chefeb"></b></i></div>
+<div id="toque" hidden><button data-t="fire" style="right:18px;bottom:26px;width:84px;height:84px;background:#c81d5acc">Atirar</button><button data-t="jump" style="right:116px;bottom:18px">Pular</button><button data-t="use" style="right:112px;bottom:92px">Usar</button><button data-t="next" style="right:30px;bottom:124px">Arma</button><button data-t="kick" style="right:190px;bottom:26px">Chute</button><button data-t="pause" style="right:12px;top:10px;width:48px;height:48px">II</button></div>
+<div id="hud"><div><span class="d" id="hp">100</span><small>Vida</small></div><div><span class="d" id="ar">0</span><small>SIPAT</small></div><canvas id="cara" width="32" height="32"></canvas><div><span class="d" id="am">48</span><small id="an">Grampeador</small></div><div><span id="chaves"><span id="chaveh"></span><span id="cracha"></span></span><small>Chave e crachá</small></div><div class="lg"><span class="d" id="pt">0</span><small>Pontos</small></div></div>
+</div>
+<style>
+.tela{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:safe center;padding:clamp(16px,5vw,72px);overflow:auto;background:linear-gradient(90deg,#14164af2 0,#14164ad9 38%,#14164a22 78%)}
+.tela>*{max-width:620px;flex:none}.tela h1{font-size:clamp(44px,9vw,92px);line-height:.9;text-shadow:0 5px 0 #000}
+.fita{height:12px;width:100%;background:var(--fita);margin:16px 0}
+.tela p{margin:0 0 14px;font-size:20px}
+.bt{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 18px}.bt button{border:0;background:var(--sol);color:#15163d;font-weight:700;font-size:21px;padding:10px 20px;box-shadow:0 4px 0 #000}
+.bt button:hover{background:#fff}.bt button:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:0;font-size:17px}dt{font-weight:700;color:var(--sol)}dd{margin:0}
+#fim table{border-collapse:collapse;font-size:22px;margin:0 0 18px}#fim td{padding:4px 28px 4px 0}#fim td+td{font-weight:700;color:var(--sol)}
+.sub{background:none!important;color:var(--papel)!important;box-shadow:inset 0 0 0 2px var(--papel)!important}.sub:hover{color:var(--sol)!important}
+#grupo h2{font-size:22px;margin:0 0 8px}#grupo input{background:#0f1033;color:var(--papel);border:2px solid #7b7fc0;padding:8px 12px;min-height:44px;width:200px;font-size:20px}#codigo{text-transform:uppercase}#grupo form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+#salas{display:flex;flex-direction:column;gap:6px;margin:0 0 14px;max-height:200px;overflow:auto}#salas button{text-align:left;border:2px solid #7b7fc0;background:#0f1033;color:var(--papel);padding:8px 14px}#salas button:hover:enabled{border-color:var(--sol)}#salas button:disabled{opacity:.55}
+#aviso{color:var(--sol);font-weight:700;min-height:28px}#equipe{list-style:none;padding:0;margin:0 0 16px;font-size:22px;font-weight:700}
+label{display:flex;align-items:center;gap:12px;min-height:44px}input[type=range]{accent-color:var(--sol);width:200px}
+@media(max-height:560px){.tela{justify-content:flex-start}}
+</style>
+<section class="tela" id="inicio"><h1>Prazo<br>fatal</h1><div class="fita"></div>
+<p>Sexta, 17h58. O render travou, os bugs saíram da tela e tomaram o escritório. Ache a chave do servidor no andar de baixo, pegue o crachá, entre no estúdio e desligue a Tela Azul na base do grampo.</p>
+<div id="solo"><div class="bt" id="dif"><button data-d="0">Estagiário</button><button data-d="1">Pleno</button><button data-d="2">Sênior sem férias</button></div><div class="bt"><button id="multi" class="sub">Jogar em equipe</button></div></div>
+<div id="grupo" hidden><label for="nome">Seu nome <input id="nome" maxlength="14" autocomplete="off"></label><p id="aviso" role="status"></p>
+<h2>Criar sala</h2><div class="bt" id="cria"><button data-d="0">Estagiário</button><button data-d="1">Pleno</button><button data-d="2">Sênior sem férias</button></div>
+<h2>Entrar em uma sala</h2><form id="entrar" class="bt"><label for="codigo">Código <input id="codigo" maxlength="4" autocomplete="off"></label><button>Entrar</button></form><p id="semsala">Nenhuma sala aberta agora.</p><div id="salas"></div><div class="bt"><button id="volta1" class="sub">Voltar</button></div></div>
+<dl><dt>WASD</dt><dd>andar, com Shift para correr</dd><dt>Mouse</dt><dd>mirar e atirar (ou setas e Ctrl)</dd><dt>E</dt><dd>usar portas, máquinas de café e a mesa de corte dos estúdios</dd><dt>F</dt><dd>chute</dd><dt>Espaço</dt><dd>pular, inclusive nas mesas</dd><dt>1 2 3</dt><dd>trocar de arma (ou roda do mouse)</dd><dt>Tab, M, P</dt><dd>mapa e placar, som, pausa</dd></dl></section>
+<section class="tela" id="pausa" hidden><h1>Pausa<br>café</h1><div class="fita"></div><p id="pausan" hidden>Em equipe o jogo não para: os monstros continuam vindo.</p><label for="sens">Sensibilidade <input id="sens" type="range" min="3" max="30" value="11"></label><label for="vol">Volume <input id="vol" type="range" min="0" max="10" value="6"></label><div class="bt"><button id="volta">Continuar</button><button id="sair">Voltar ao início</button></div></section>
+<section class="tela" id="fim" hidden><h1 id="fimt"></h1><div class="fita"></div><p id="fimp"></p><table id="fimr"></table><ul id="equipe"></ul><div class="bt"><button id="denovo">Jogar de novo</button><button id="menu">Mudar dificuldade</button></div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="dados.js"></script>
+<script src="arte.js"></script>
+<script src="mapa.js"></script>
+<script src="som.js"></script>
+<script src="rede.js"></script>
+<script src="jogo.js"></script>
+</body></html>

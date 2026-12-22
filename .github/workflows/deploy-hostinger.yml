@@ -1,0 +1,91 @@
+name: Publicar no Hostinger
+
+# Mesmo esquema do MTG deck builder: roda a cada push na main que mexa na página, ou à mão (Actions → Run workflow).
+# Envia SÓ a página (HTML e JS); o servidor PHP do multiplayer precisa de um VPS (veja README.md).
+# Secrets do repositório, com os mesmos valores do premodern: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD.
+# Variável opcional (aba Variables), quando o VPS existir: WS_URL, ex.: wss://jogo.seudominio.com/ws
+on:
+  push:
+    branches: [main]
+    paths: ['*.html', '*.js', 'hospedagem/htaccess', '.github/workflows/deploy-hostinger.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PASTA: /domains/mulhereslivresdotabaco.org/public_html/prazofatal/ # só esta pasta é tocada
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Conferir os secrets
+        env:
+          S: ${{ secrets.FTP_SERVER }}
+          U: ${{ secrets.FTP_USERNAME }}
+          P: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -z "$S" ] || [ -z "$U" ] || [ -z "$P" ]; then echo "::error::Cadastre FTP_SERVER, FTP_USERNAME e FTP_PASSWORD em Settings > Secrets and variables > Actions"; exit 1; fi
+
+      - name: Montar a pasta da página
+        env:
+          WS_URL: ${{ vars.WS_URL }}
+        run: |
+          mkdir site && cp index.html dados.js arte.js mapa.js som.js rede.js jogo.js site/ && cp hospedagem/htaccess site/.htaccess
+          V="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          sed -i -E "s#(<meta name=\"servidor\" content=\")#\1$WS_URL#; s#(src=\"[a-z]+\.js)\"#\1?v=$V\"#" site/index.html
+          grep -E 'servidor"|script src' site/index.html
+
+      # O Hostinger às vezes derruba a conexão no meio (ECONNRESET): até 3 tentativas, com pausa entre elas.
+      - name: Enviar por FTP (tentativa 1)
+        id: ftp1
+        continue-on-error: true
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ env.PASTA }}
+          local-dir: ./site/
+          timeout: 120000
+          log-level: standard
+
+      - if: steps.ftp1.outcome == 'failure'
+        run: sleep 30
+
+      - name: Enviar por FTP (tentativa 2)
+        id: ftp2
+        if: steps.ftp1.outcome == 'failure'
+        continue-on-error: true
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ env.PASTA }}
+          local-dir: ./site/
+          timeout: 120000
+          log-level: standard
+
+      - if: steps.ftp2.outcome == 'failure'
+        run: sleep 60
+
+      - name: Enviar por FTP (tentativa 3)
+        id: ftp3
+        if: steps.ftp2.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ env.PASTA }}
+          local-dir: ./site/
+          timeout: 120000
+          log-level: standard

@@ -1,0 +1,27 @@
+// SOM: tudo sintetizado na hora com Web Audio.
+const som = (() => {
+  let A, master, mus, dist, ruido, volume = .6, mudo = false, passo = 0, prox = 0, timer, tenso = false, ganho = 1;
+  const nota = n => 440 * 2 ** ((n - 69) / 12);
+  function liga() {
+    if (A) { A.resume(); return; } const K = window.AudioContext || window.webkitAudioContext; if (!K) return;
+    try { A = new K(); } catch (e) { return; }
+    master = A.createGain(); master.connect(A.destination); aplica(); mus = A.createGain(); mus.gain.value = .3; dist = A.createWaveShaper(); const c = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 256 - 1; c[i] = Math.tanh(x * 7); } dist.curve = c; const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1900; dist.connect(f); f.connect(mus); mus.connect(master);
+    ruido = A.createBuffer(1, A.sampleRate, A.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    timer = setInterval(musica, 60);
+  }
+  const aplica = () => { if (master) master.gain.value = mudo ? 0 : volume; };
+  function tom(tipo, f0, f1, dur, vol, em = 0, saida) { if (!A) return; const t = A.currentTime + em, o = A.createOscillator(), g = A.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol * ganho, t); g.gain.exponentialRampToValueAtTime(.0005, t + dur); o.connect(g); g.connect(saida || master); o.start(t); o.stop(t + dur); }
+  function chia(freq, q, dur, vol, em = 0, tipo = 'bandpass', saida) { if (!A) return; const t = A.currentTime + em, s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = ruido; f.type = tipo; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(vol * ganho, t); g.gain.exponentialRampToValueAtTime(.0005, t + dur); s.connect(f); f.connect(g); g.connect(saida || master); s.start(t, Math.random() * .4); s.stop(t + dur); }
+  const riff = [28, 0, 28, 28, 31, 0, 28, 0, 34, 33, 0, 28, 0, 31, 28, 0, 28, 0, 28, 28, 35, 0, 33, 0, 31, 0, 29, 29, 28, 0, 24, 26];
+  function musica() {
+    if (!A || A.state != 'running') return; if (prox < A.currentTime) prox = A.currentTime + .05; const p16 = 60 / (tenso ? 152 : 126) / 4;
+    while (prox < A.currentTime + .15) { const e = prox - A.currentTime, i = passo % 32, n = riff[i]; if (n) { tom('sawtooth', nota(n + 12), nota(n + 12) * .99, p16 * 1.7, .3, e, dist); tom('sawtooth', nota(n + 19), nota(n + 19) * .99, p16 * 1.5, .16, e, dist); } if (i % 8 == 0 || i % 16 == 10 || (tenso && i % 4 == 0)) tom('sine', 140, 38, .16, .9, e, mus); if (i % 8 == 4) chia(1800, .6, .14, .7, e, 'bandpass', mus); if (i % 2 == 0) chia(8000, 1, .04, .25, e, 'highpass', mus); passo++; prox += p16; }
+  }
+  const fx = {
+    grampo() { chia(2600, 1, .07, .5); tom('square', 420, 90, .07, .22); }, cafe() { chia(700, .5, .35, .9); tom('sawtooth', 170, 40, .22, .45); chia(5200, 2, .3, .18, .2); }, lanca() { tom('sine', 240, 55, .3, .8); chia(420, 1, .2, .5); }, vazio() { tom('square', 900, 700, .03, .12); }, chute() { chia(900, .8, .12, .3); }, pancada() { tom('sine', 150, 45, .16, .9); chia(500, 1, .1, .5); },
+    boom() { chia(190, .4, .8, 1.3, 0, 'lowpass'); tom('sine', 110, 25, .6, 1); }, vidro() { for (let i = 0; i < 5; i++) tom('triangle', 2200 + Math.random() * 2600, 1500, .12, .13, i * .025); chia(6000, 1, .18, .35); }, pega() { tom('square', 520, 520, .06, .14); tom('square', 780, 780, .1, .14, .06); }, arma() { [392, 523, 659, 784].forEach((f, i) => tom('square', f, f, .1, .15, i * .07)); }, dor() { tom('sawtooth', 220, 110, .22, .35); chia(700, 2, .12, .3); },
+    porta() { tom('sawtooth', 70, 120, .5, .22); chia(300, 1, .5, .3); }, nega() { tom('square', 150, 140, .12, .25); tom('square', 110, 100, .18, .25, .14); }, bug() { tom('sawtooth', 500, 160, .22, .22); tom('square', 760, 240, .15, .1); }, relogio() { for (let i = 0; i < 6; i++) tom('square', 1500, 1450, .03, .14, i * .045); }, impressora() { for (let i = 0; i < 5; i++) tom('sawtooth', 130 + i % 2 * 70, 100, .07, .28, i * .07); }, chefe() { tom('sawtooth', 90, 30, 1.1, .6); tom('square', 65, 45, 1.1, .3); }, morre() { tom('sawtooth', 330, 40, .45, .32); chia(400, .7, .3, .5); }, maquina() { chia(900, 3, 1.1, .35); tom('sawtooth', 58, 64, .9, .2); chia(3200, 2, .7, .16, .9); tom('square', 880, 880, .08, .1, 1.6); }, tiroini() { tom('sawtooth', 700, 220, .2, .16); }, portal() { tom('sine', 120, 900, .7, .28); tom('triangle', 180, 1300, .7, .16); }, segredo() { [523, 659, 784, 1047, 1319].forEach((f, i) => tom('triangle', f, f, .22, .25, i * .09)); }, fim() { [330, 392, 494, 659].forEach((f, i) => tom('sawtooth', f, f, .5, .18, i * .14)); },
+  };
+  function fala(s) { try { if (mudo || !window.speechSynthesis) return; const v = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang)); if (!v.length) return; const u = new SpeechSynthesisUtterance(s); u.voice = v.find(x => /daniel|felipe|antonio|male/i.test(x.name)) || v[0]; u.lang = 'pt-BR'; u.pitch = .3; u.rate = .95; u.volume = Math.min(1, volume * 1.4); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } }
+  return { liga, fala, toca: (n, v = 1) => { if (fx[n] && A && v > .03) { ganho = v; fx[n](); ganho = 1; } }, vol: v => { volume = v; aplica(); }, muda: () => { mudo = !mudo; aplica(); return mudo; }, tensao: v => tenso = v, pausa: v => { if (A) v ? A.suspend() : A.resume(); } };
+})();
