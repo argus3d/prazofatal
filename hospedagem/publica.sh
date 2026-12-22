@@ -4,7 +4,7 @@
 set -u
 if [ -z "$S" ] || [ -z "$U" ] || [ -z "$P" ]; then echo "::error::Cadastre FTP_SERVER, FTP_USERNAME e FTP_PASSWORD em Settings > Secrets and variables > Actions"; exit 1; fi
 
-rm -rf site && mkdir site && cp index.html dados.js arte.js mapa.js som.js rede.js jogo.js salas.php teste.html site/ && cp hospedagem/htaccess site/.htaccess
+rm -rf site && mkdir site && cp index.html dados.js arte.js mapa.js som.js sala.js rede.js jogo.js salas.php teste.html site/ && cp hospedagem/htaccess site/.htaccess
 V="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
 sed -i -E "s#(<meta name=\"servidor\" content=\")#\1$WS_URL#; s#(src=\"[a-z]+\.js)\"#\1?v=$V\"#" site/index.html
 grep -E 'servidor"|script src' site/index.html
@@ -21,7 +21,7 @@ envia () { # a senha entra pela entrada padrão, fora da linha de comando
   printf 'user = "%s:%s"\n' "$(esc "$U")" "$(esc "$P")" |
     curl -sS -K - --ssl-reqd -k --ftp-pasv --disable-epsv --ftp-create-dirs --connect-timeout 15 --max-time 60 -T "site/$f" "ftp://$S/%2F${PASTA#/}$f" 2> erro.txt
 }
-for f in dados.js arte.js mapa.js som.js rede.js jogo.js salas.php index.html teste.html .htaccess; do
+for f in dados.js arte.js mapa.js som.js sala.js rede.js jogo.js salas.php index.html teste.html .htaccess; do
   case "$f" in *.js) if curl -sf --max-time 20 "$SITE$f?x=$GITHUB_RUN_ID$RANDOM" -o atual && cmp -s atual "site/$f"; then echo "$f: já está igual"; continue; fi;; esac
   ok=
   for n in 1 2 3 4 5 6; do

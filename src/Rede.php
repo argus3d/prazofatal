@@ -32,7 +32,7 @@ final class Cliente
 final class Rede
 {
     private const TICK = .05; // monstros a 20 Hz; jogadores são repassados na hora
-    private const ARQ = ['/' => 'index.html', '/index.html' => 'index.html', '/dados.js' => 'dados.js', '/arte.js' => 'arte.js', '/mapa.js' => 'mapa.js', '/som.js' => 'som.js', '/rede.js' => 'rede.js', '/jogo.js' => 'jogo.js'];
+    private const ARQ = ['/' => 'index.html', '/index.html' => 'index.html', '/dados.js' => 'dados.js', '/arte.js' => 'arte.js', '/mapa.js' => 'mapa.js', '/som.js' => 'som.js', '/sala.js' => 'sala.js', '/rede.js' => 'rede.js', '/jogo.js' => 'jogo.js'];
     /** @var array<int,Cliente> */
     private array $cli = [];
     /** @var array<string,Sala> */
@@ -114,7 +114,7 @@ final class Rede
             $c->ws = true; $c->manda("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " . base64_encode(sha1($h['sec-websocket-key'] . '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', true)) . "\r\n\r\n"); return;
         }
         if ($met !== 'GET' || !isset(self::ARQ[$url])) { $this->responde($c, '404 Not Found', 'text/plain', 'nada aqui'); return; } // só a lista acima é servida
-        $a = self::ARQ[$url]; $this->responde($c, '200 OK', str_ends_with($a, '.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', (string) file_get_contents("$this->dir/$a"));
+        $a = self::ARQ[$url]; $this->responde($c, '200 OK', str_ends_with($a, '.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', str_replace('<meta name="servidor" content="">', '<meta name="servidor" content="/ws">', (string) file_get_contents("$this->dir/$a")));
     }
 
     private function responde(Cliente $c, string $st, string $tipo, string $corpo): void

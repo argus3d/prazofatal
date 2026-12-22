@@ -276,11 +276,11 @@ function ve(a, ay, b, by) { const dx = b.x - a.x, dy = by - ay, dz = b.z - a.z, 
 const GX = -12, GZ = -22, CEL = .5, GW = 86, GH = 92; // grade do caminho até o jogador
 const campo = { chao: new Int16Array(GW * GH), ar: new Int16Array(GW * GH) };
 const cel = (x, z) => Math.floor((z - GZ) / CEL) * GW + Math.floor((x - GX) / CEL);
-function calculaCampo(px, pz) {
+function calculaCampo(px, pz, mais = []) { // mais: outros jogadores; cada monstro segue para o mais próximo
   for (const k in campo) {
     const f = campo[k], liv = new Uint8Array(GW * GH).fill(1); f.fill(-1);
     for (const c of colis) { const p = base((c.z0 + c.z1) / 2); if (!c.on || c.esc || c.y1 - p < (k == 'ar' ? 1.8 : .5) || c.y0 - p > 1.6) continue; const q = .22; for (let j = Math.max(0, Math.ceil((c.z0 - q - GZ) / CEL - .5)); j <= Math.min(GH - 1, (c.z1 + q - GZ) / CEL - .5); j++) for (let i = Math.max(0, Math.ceil((c.x0 - q - GX) / CEL - .5)); i <= Math.min(GW - 1, (c.x1 + q - GX) / CEL - .5); i++) liv[j * GW + i] = 0; }
-    const s = cel(px, pz), q = [s]; f[s] = 0;
+    const q = [...new Set([{ x: px, z: pz }, ...mais].map(p => cel(p.x, p.z)))]; for (const s of q) f[s] = 0;
     for (let h = 0; h < q.length; h++) { const n = q[h], x = n % GW; for (const [d, o] of [[1, x < GW - 1], [-1, x > 0], [GW, n < GW * (GH - 1)], [-GW, n >= GW]]) if (o && f[n + d] < 0 && liv[n + d]) { f[n + d] = f[n] + 1; q.push(n + d); } }
   }
 }

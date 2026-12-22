@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Prazo Fatal</title>
-<!-- Endereço do servidor PHP, ex.: wss://jogo.seudominio.com/ws. Vazio = o mesmo endereço desta página. -->
+<!-- Vazio: os navegadores se ligam direto (salas.php apresenta um ao outro). Com endereço, ex. wss://jogo.seudominio.com/ws: usa o servidor.php. -->
 <meta name="servidor" content="">
 <meta name="claude:search" content="Jogo de tiro em primeira pessoa (FPS) retrô em 3D, no espírito dos shooters dos anos 90. O jogador percorre um escritório aberto de produção de videoaulas tomado por monstros, encontra um crachá, abre o estúdio de gravação e enfrenta um chefão. Gráficos pixelados, armas de escritório, segredos, mapa e controles de teclado, mouse e toque.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23c81d5a'/%3E%3Ccircle cx='16' cy='16' r='11' fill='%23fff6c8'/%3E%3Cpath d='M16 8v8l6 4' stroke='%231b1d4d' stroke-width='3' fill='none'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -65,9 +66,9 @@ label{display:flex;align-items:center;gap:12px;min-height:44px}input[type=range]
 <div id="solo"><div class="bt" id="dif"><button data-d="0">Estagiário</button><button data-d="1">Pleno</button><button data-d="2">Sênior sem férias</button></div><div class="bt"><button id="multi" class="sub">Jogar em equipe</button></div></div>
 <div id="grupo" hidden><label for="nome">Seu nome <input id="nome" maxlength="14" autocomplete="off"></label><p id="aviso" role="status"></p>
 <h2>Criar sala</h2><div class="bt" id="cria"><button data-d="0">Estagiário</button><button data-d="1">Pleno</button><button data-d="2">Sênior sem férias</button></div>
-<h2>Entrar em uma sala</h2><form id="entrar" class="bt"><label for="codigo">Código <input id="codigo" maxlength="4" autocomplete="off"></label><button>Entrar</button></form><p id="semsala">Nenhuma sala aberta agora.</p><div id="salas"></div><div class="bt"><button id="volta1" class="sub">Voltar</button></div></div>
+<h2>Entrar em uma sala</h2><form id="entrar" class="bt"><label for="codigo">Código <input id="codigo" maxlength="4" autocomplete="off"></label><button>Entrar</button></form><p id="direton" hidden>Até 4 pessoas, de qualquer lugar. Quem cria a sala precisa ficar com o jogo aberto até o fim. Os jogadores se ligam direto, então os navegadores ficam sabendo o IP uns dos outros.</p><p id="semsala">Nenhuma sala aberta agora.</p><div id="salas"></div><div class="bt"><button id="volta1" class="sub">Voltar</button></div></div>
 <dl><dt>WASD</dt><dd>andar, com Shift para correr</dd><dt>Mouse</dt><dd>mirar e atirar (ou setas e Ctrl)</dd><dt>E</dt><dd>usar portas, máquinas de café e a mesa de corte dos estúdios</dd><dt>F</dt><dd>chute</dd><dt>Espaço</dt><dd>pular, inclusive nas mesas</dd><dt>1 2 3</dt><dd>trocar de arma (ou roda do mouse)</dd><dt>Tab, M, P</dt><dd>mapa e placar, som, pausa</dd></dl></section>
-<section class="tela" id="pausa" hidden><h1>Pausa<br>café</h1><div class="fita"></div><p id="pausan" hidden>Em equipe o jogo não para: os monstros continuam vindo.</p><label for="sens">Sensibilidade <input id="sens" type="range" min="3" max="30" value="11"></label><label for="vol">Volume <input id="vol" type="range" min="0" max="10" value="6"></label><div class="bt"><button id="volta">Continuar</button><button id="sair">Voltar ao início</button></div></section>
+<section class="tela" id="pausa" hidden><h1>Pausa<br>café</h1><div class="fita"></div><div id="pausan" hidden><p>Sala <b id="codigos"></b>. Em equipe o jogo não para: os monstros continuam vindo.</p><div class="bt"><button id="convida" class="sub">Copiar convite</button></div></div><label for="sens">Sensibilidade <input id="sens" type="range" min="3" max="30" value="11"></label><label for="vol">Volume <input id="vol" type="range" min="0" max="10" value="6"></label><div class="bt"><button id="volta">Continuar</button><button id="sair">Voltar ao início</button></div></section>
 <section class="tela" id="fim" hidden><h1 id="fimt"></h1><div class="fita"></div><p id="fimp"></p><table id="fimr"></table><ul id="equipe"></ul><div class="bt"><button id="denovo">Jogar de novo</button><button id="menu">Mudar dificuldade</button></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -75,6 +76,7 @@ label{display:flex;align-items:center;gap:12px;min-height:44px}input[type=range]
 <script src="arte.js"></script>
 <script src="mapa.js"></script>
 <script src="som.js"></script>
+<script src="sala.js"></script>
 <script src="rede.js"></script>
 <script src="jogo.js"></script>
 </body></html>

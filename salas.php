@@ -2,7 +2,8 @@
 // Apresenta os navegadores uns aos outros (sinalização WebRTC). Funciona em hospedagem comum: cada pedido é curto.
 // Os dados do jogo NÃO passam por aqui. Cada sala é um arquivo em .salas/ e some depois de 15 minutos sem uso.
 declare(strict_types=1);
-const PASTA = __DIR__ . '/.salas', TRAVA = "<?php exit; ?>\n", VALE = 900, MAX_JOG = 4, MAX_SALAS = 200, MAX_MSG = 60;
+// MAX_JOG conta todas as entradas na sala, inclusive de quem saiu e voltou; o limite de 4 ao mesmo tempo é do rede.js.
+const PASTA = __DIR__ . '/.salas', TRAVA = "<?php exit; ?>\n", VALE = 900, MAX_JOG = 60, MAX_SALAS = 200, MAX_MSG = 60;
 
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
 function sai(array $r, int $st = 200): never { http_response_code($st); echo json_encode($r, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
@@ -37,6 +38,7 @@ if (($p['t'] ?? '') === 'entra') { if (count($s['jog']) >= MAX_JOG) erro('Essa s
 
 $eu = $p['eu'] ?? null; if (!is_int($eu) || !isset($s['jog'][$eu]) || !is_string($p['chave'] ?? null) || !hash_equals($s['jog'][$eu], $p['chave'])) erro('Você não está nessa sala.', 403);
 switch ($p['t'] ?? '') {
+    case 'fecha': if ($eu === 0) { fclose($f); @unlink($a); } sai(['ok' => 1]);
     case 'manda':
         $para = $p['para'] ?? null; if (!is_int($para) || !isset($s['jog'][$para]) || !is_string($p['d'] ?? null)) erro('Mensagem inválida.');
         if (count($s['msg']) >= MAX_MSG) erro('Mensagens demais nessa sala.', 429);

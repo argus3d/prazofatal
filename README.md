@@ -1,37 +1,44 @@
 # Prazo Fatal
 
-FPS retrô no navegador, solo ou em equipe (até 8 por sala). O servidor é PHP 8.2+ puro, sem Composer.
+FPS retrô no navegador, solo ou em equipe. No ar em https://mulhereslivresdotabaco.org/prazofatal/
 
-## Jogar
+## Jogar em equipe
 
+Há dois modos. O jogo é o mesmo; muda quem roda a partida.
+
+| | Direto (o do site) | Servidor PHP |
+| --- | --- | --- |
+| Quem roda a partida | O navegador de quem cria a sala (`sala.js`) | `servidor.php` (`src/Sala.php`) |
+| Ligação | WebRTC, de navegador para navegador | WebSocket |
+| Hospedagem | Comum: só precisa do `salas.php` | VPS ou um computador da rede |
+| Jogadores por sala | 4 | 8 |
+| Se quem criou sair | A partida acaba | A partida continua |
+
+- **Pela internet:** abra o site, **Jogar em equipe**, crie a sala e passe o código (ou o convite, no menu de pausa).
+- **Rede local com o servidor PHP:** rode `iniciar.bat` (PHP 8.2+) e use o endereço que aparece.
 - **Solo:** abra `index.html`.
-- **Em equipe:** rode `iniciar.bat` (ou `php servidor.php [porta] [ip]`) e abra o endereço que aparece. Colegas na mesma rede usam o endereço "Na rede"; o firewall do Windows pergunta na primeira vez.
+- Não conecta? `teste.html` mostra se a rede permite ligação direta. Redes muito fechadas precisariam de um retransmissor (TURN), que não está configurado.
 
 ## Arquivos
 
 | Arquivo | O que faz |
 | --- | --- |
-| `dados.js` | Monstros, itens, ondas e dificuldades (navegador e servidor) |
+| `dados.js` | Monstros, itens, ondas e dificuldades |
 | `mapa.js`, `arte.js`, `som.js`, `jogo.js` | Cenário, desenhos, áudio e jogo |
-| `rede.js` | Protocolo do navegador |
-| `servidor.php`, `src/` | Rede, partidas e colisão no servidor |
-| `mundo.json` | Gerado. **Mudou `dados.js` ou `mapa.js`? Rode `node exporta-mundo.mjs` e reinicie o servidor** |
+| `rede.js` | Leva as mensagens, nos dois modos |
+| `sala.js` e `src/Sala.php` | Regras da partida em equipe. **São equivalentes: mudou uma, mude a outra** |
+| `salas.php` | Apresenta os navegadores (códigos de sala). Guarda arquivos temporários em `.salas/` |
+| `servidor.php`, `src/` | Servidor do segundo modo |
+| `mundo.json` | Gerado. **Mudou `dados.js` ou `mapa.js`? Rode `node exporta-mundo.mjs`** |
 
 ## Latência
 
-- Movimento e mira são locais; o servidor repassa cada pacote na hora e simula os monstros a 20 Hz.
-- O navegador é a autoridade sobre a própria vida e posição. É ótimo entre colegas, mas não impede trapaça.
-- WebSocket usa TCP: em Wi-Fi ruim, um pacote perdido causa um soluço. A distância até o servidor é o que mais pesa.
+- Movimento e mira são locais; posições vão 30 vezes por segundo e monstros, 20.
+- Cada navegador manda na própria vida e posição. É ótimo entre conhecidos, mas não impede trapaça.
+- No modo direto, os jogadores ficam sabendo o IP uns dos outros.
 
-## Hospedar na Hostinger
+## Publicação
 
-Os planos Web e Cloud só aceitam WebSocket de saída, então `servidor.php` **não roda** neles: precisa de VPS.
+Cada push na `main` que mexa na página publica em `mulhereslivresdotabaco.org/prazofatal/` por FTP com TLS (`hospedagem/publica.sh`). Se a Hostinger bloquear o IP da máquina do GitHub, a action tenta de outra. Secrets: `FTP_SERVER` (só o IP), `FTP_USERNAME` e `FTP_PASSWORD`.
 
-**Tudo no VPS (mais simples).** Em um Ubuntu/Debian, com um subdomínio apontando para o IP do VPS:
-
-1. `apt install php-cli nginx certbot python3-certbot-nginx`
-2. Copie `servidor.php`, `src/`, `mundo.json`, `index.html` e os `.js` para `/opt/prazo-fatal`.
-3. Instale `hospedagem/prazo-fatal.service` e rode `systemctl enable --now prazo-fatal`.
-4. Instale `hospedagem/nginx.conf` com o seu subdomínio, ative o site e rode o `certbot`.
-
-**Página no plano atual e servidor no VPS.** Faça o acima, ajuste `PRAZO_ORIGENS` no serviço e a página é publicada sozinha em `mulhereslivresdotabaco.org/prazofatal/` a cada push na `main` (`.github/workflows/deploy-hostinger.yml`; precisa dos secrets `FTP_SERVER`, `FTP_USERNAME` e `FTP_PASSWORD`). Informe o endereço do VPS na variável `WS_URL` do repositório; sem ela, só o modo solo funciona no site. Atualize página e servidor juntos: se o mapa for diferente, o jogo avisa.
+**Usar o servidor PHP na internet:** precisa de VPS, porque os planos Web e Cloud da Hostinger só aceitam WebSocket de saída. Instale `php-cli` e `nginx`, copie o projeto para `/opt/prazo-fatal`, use `hospedagem/prazo-fatal.service` e `hospedagem/nginx.conf` e rode o `certbot`. Para o site usar esse servidor, crie a variável `WS_URL` no repositório (ex.: `wss://jogo.seudominio.com/ws`).
