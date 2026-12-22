@@ -24,6 +24,8 @@ final class Fisica
 
     public function abre(string $porta): void { $this->aberta[$this->m['portas'][$porta]['caixa']] = true; $this->livre = []; }
 
+    public function fecha(string $porta): void { unset($this->aberta[$this->m['portas'][$porta]['caixa']]); $this->livre = []; }
+
     private function base(float $z): float { return $z < -.3 ? $this->m['PB'] : 0.; }
 
     public function terreno(float $x, float $z): float

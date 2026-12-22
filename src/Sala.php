@@ -4,7 +4,7 @@ declare(strict_types=1);
 final class Bicho
 {
     public float $hp; public float $max; public string $est = 'quieto'; public float $t = 0; public float $cd; public float $f; public float $s;
-    public int $fase = 0; public int $rep = 0; public int $q = 0; public ?Cliente $alvo = null; public bool $ve = false; public float $tve = 0;
+    public int $fase = 0; public int $rep = 0; public int $q = 0; public ?Cliente $alvo = null; public bool $ve = false; public float $tve = 0; public float $papo = 8;
 
     public function __construct(public int $id, public string $tipo, public int $n, public array $T, public float $x, public float $y, public float $z, float $hp)
     {
@@ -34,7 +34,7 @@ final class Sala
     private Fisica $fis;
     private float $tempo = 0; private float $tCampo = 0; private float $tPlacar = 0;
     private int $prox = 1;
-    private bool $chave = false; private bool $cracha = false; private bool $venceu = false; private bool $fim = false; private bool $armario = false;
+    private bool $chave = false; private bool $cracha = false; private bool $venceu = false; private bool $fim = false; private bool $armario = false; private bool $preso = false;
     private ?Bicho $chefe = null;
 
     public function __construct(public readonly string $codigo, int $dif, private readonly array $m) { $this->dif = max(0, min(2, $dif)); $this->zera(); }
@@ -44,7 +44,7 @@ final class Sala
     private function zera(): void
     {
         $m = $this->m; $this->fis = new Fisica($m); $this->bichos = $this->itens = $this->abertas = $this->quebrados = $this->atrasados = []; $this->chefe = null;
-        $this->maq = array_fill(0, $m['maquinas'], 0.); $this->fundos = range(0, $m['estudios'] - 1); $this->tempo = $this->tCampo = 0; $this->chave = $this->cracha = $this->venceu = $this->fim = $this->armario = false;
+        $this->maq = array_fill(0, $m['maquinas'], 0.); $this->fundos = range(0, $m['estudios'] - 1); $this->tempo = $this->tCampo = 0; $this->preso = $this->chave = $this->cracha = $this->venceu = $this->fim = $this->armario = false;
         foreach ([...$m['MONSTROS'], ...($this->dif == 2 ? $m['MONSTROS_SENIOR'] : [])] as [$t, $x, $z]) $this->bicho($t, $x, $z);
         foreach ($m['COISAS'] as [$k, $x, $z, $y]) $this->itens[$this->prox++] = [$k, $x, $z, $y, 0., true];
     }
@@ -57,7 +57,7 @@ final class Sala
     private function estado(): array
     {
         $it = []; foreach ($this->itens as $id => $i) if (!$i[4]) $it[] = [$id, $i[0], $i[1], $i[2], $i[3]];
-        return ['dif' => $this->dif, 'tempo' => $this->tempo, 'itens' => $it, 'portas' => array_keys($this->abertas), 'quebrados' => array_keys($this->quebrados), 'chave' => $this->chave, 'cracha' => $this->cracha, 'venceu' => $this->venceu,
+        return ['dif' => $this->dif, 'tempo' => $this->tempo, 'itens' => $it, 'portas' => array_keys($this->abertas), 'quebrados' => array_keys($this->quebrados), 'chave' => $this->chave, 'cracha' => $this->cracha, 'venceu' => $this->venceu, 'preso' => $this->preso,
             'fundos' => $this->fundos, 'maq' => array_map(fn($t) => max(0, $t - $this->tempo), $this->maq), 'jog' => array_map(fn($j) => [$j->id, $j->nome], array_values($this->jog))];
     }
 
@@ -120,7 +120,7 @@ final class Sala
                 return;
             case 'porta':
                 $n = (string) ($e['n'] ?? ''); $p = $this->m['portas'][$n] ?? null; if (!$p || isset($this->abertas[$n]) || hypot($p['x'] - $c->x, $p['z'] - $c->z) > 4) return;
-                if (($n == 'servidor' && !$this->chave) || ($n == 'estudio' && !$this->cracha)) return;
+                if (($n == 'servidor' && !$this->chave) || ($n == 'estudio' && (!$this->cracha || $this->preso))) return;
                 if ($n == 'saida') { if ($this->venceu) $this->acaba(true); return; }
                 $this->abertas[$n] = true; $this->fis->abre($n); $this->todos(['t' => 'porta', 'n' => $n], $c); return;
             case 'quebra':
@@ -176,10 +176,13 @@ final class Sala
         unset($this->bichos[$b->id]); if ($por) $por->mortes++;
         $this->todos(['t' => 'morreu', 'b' => $b->id, 'por' => $por?->id ?? -1]);
         if ($b->tipo == 'chefe') {
-            $this->venceu = true; $this->todos(['t' => 'venceu']); foreach ($this->bichos as $o) if ($o->x < 0 && $o->z > 0 && $o->z < 9) $this->fere($o, 9999, 0, 0, null);
+            $this->venceu = true; $this->tranca(false); $this->todos(['t' => 'venceu']); foreach ($this->bichos as $o) if ($o->x < -.3 && $o->z > 0 && ($o->z < 8.8 || $o->x < -5.6)) $this->fere($o, 9999, 0, 0, null);
             $this->onda('vitoria');
         } elseif ($por && self::rnd(0, 1) < .5) $this->item(['grampos', 'graos', 'cafe'][mt_rand(0, 2)], $b->x, $b->z);
     }
+
+    /** Porta do galpão do Seu Chico: fecha quando alguém entra e abre quando ele cai. */
+    private function tranca(bool $v): void { $this->preso = $v; if ($v) { unset($this->abertas['estudio']); $this->fis->fecha('estudio'); } else { $this->abertas['estudio'] = true; $this->fis->abre('estudio'); } }
 
     private function dispara(Bicho $e, Cliente $j, float $ang = 0): void
     {
@@ -193,7 +196,8 @@ final class Sala
         foreach ($this->jog as $o) if ($o->vivo && $o->pronto) { $k = hypot($o->x - $e->x, $o->z - $e->z) + abs($o->y - $e->y) * .5; if ($k < $d) { $d = $k; $j = $o; } }
         $e->t -= $dt; $e->f += $dt; if (!$j) { $e->q = 0; return; }
         $dx = $j->x - $e->x; $dz = $j->z - $e->z; $d = hypot($dx, $dz) ?: .01; $novo = false;
-        if (($e->tve -= $dt) < 0 || $e->alvo !== $j) { $e->tve = .15; $e->alvo = $j; $novo = true; $quieto = $e->est == 'quieto'; $e->ve = $d < 16 && $fis->ve($e->x, $e->y + $T['h'] * ($quieto ? .7 : .6), $e->z, $j->x, $j->y + 1.4, $j->z); }
+        if (($e->tve -= $dt) < 0 || $e->alvo !== $j) { $e->tve = .15; $e->alvo = $j; $novo = true; $quieto = $e->est == 'quieto'; $e->ve = $d < ($chefe ? 40 : 16) && $fis->ve($e->x, $e->y + $T['h'] * ($quieto ? .7 : .6), $e->z, $j->x, $j->y + 1.4, $j->z); }
+        if ($chefe && ($e->papo -= $dt) < 0) { $e->papo = self::rnd(9, 14); $this->todos(['t' => 'chico', 'i' => mt_rand(0, count($this->m['CHICO']['provoca']) - 1)]); }
         $e->q = 0;
         if ($e->est == 'quieto') { if ($novo && $d < 15 && $e->ve) { $e->est = 'caça'; $e->cd = self::rnd(.6, 1.6); $this->todos(['t' => 'voz', 'b' => $e->id]); } $e->q = sin($e->f * 3) > 0 ? 1 : 0; return; }
         if ($e->est == 'dor') { $e->q = 3; if ($e->t <= 0) $e->est = 'caça'; }
@@ -213,7 +217,7 @@ final class Sala
                 $r = $v && $d < 2.2 ? [$dx / $d, $dz / $d] : ($fis->rumo($e->x, $e->z, $voa) ?? ($v ? [$dx / $d, $dz / $d] : null));
                 if ($r) { $s = $T['vel'] * ($chefe && $e->hp < $e->max * .35 ? 1.6 : 1) * $dt; $l = $voa ? sin($e->f * 2 + $e->s) * .6 : 0; if (!$fis->anda($e, ($r[0] - $r[1] * $l) * $s, ($r[1] + $r[0] * $l) * $s, $chefe ? .4 : .22, $voa ? .5 : 1)) $fis->anda($e, $r[0] * $s, $r[1] * $s, .15, .6); }
             } else { $l = sin($e->f * .8 + $e->s) > 0 ? 1 : -1; $fis->anda($e, -$dz / $d * $l * $T['vel'] * .55 * $dt, $dx / $d * $l * $T['vel'] * .55 * $dt, .3, 1); }
-            if ($chefe) { $f = $e->hp < $e->max * .35 ? 2 : ($e->hp < $e->max * .7 ? 1 : 0); if ($f > $e->fase) { $e->fase = $f; $this->todos(['t' => 'fase', 'f' => $f]); $this->onda("fase$f"); $this->item('graos', -1.2, 5.5); $this->item('cafe', -1.2, 2.2); } }
+            if ($chefe) { $f = $e->hp < $e->max * .35 ? 2 : ($e->hp < $e->max * .7 ? 1 : 0); if ($f > $e->fase) { $e->fase = $f; $e->papo = 9; $this->todos(['t' => 'fase', 'f' => $f]); $this->onda("fase$f"); foreach ($this->m['CHICO']['ajuda'] as $a) $this->item(...$a); } $e->x = min($e->x, $this->m['CHICO']['limite']); }
         }
         foreach ($this->bichos as $o) if ($o !== $e) { $a = $e->x - $o->x; $b = $e->z - $o->z; $r = $T['r'] + $o->T['r']; if (abs($a) < $r && abs($b) < $r && ($k = hypot($a, $b)) < $r && $k > .01) $fis->anda($e, $a / $k * ($r - $k) * .3, $b / $k * ($r - $k) * .3, .2, .6); }
         $g = $voa ? min(0, $fis->terreno($e->x, $e->z)) + 1.5 + sin($e->f * 2.4 + $e->s) * .22 : $fis->chao($e->x, $e->y, $e->z, .1, .4);
@@ -227,7 +231,7 @@ final class Sala
         foreach ($this->jog as $j) $j->folego = min(600, $j->folego + 400 * $dt);
         foreach ($this->atrasados as $k => [$t, $f]) if ($t <= $this->tempo) { unset($this->atrasados[$k]); $f(); }
         foreach ($this->itens as $id => $i) if ($i[4] && $i[4] <= $this->tempo) { $this->itens[$id][4] = 0.; $this->todos(['t' => 'item', 'i' => [$id, $i[0], $i[1], $i[2], $i[3]]]); }
-        if (!$this->chefe) foreach ($vivos as $j) if ($j->x < -.8 && $j->z > 0 && $j->z < 8) { $this->chefe = $this->bicho('chefe', -8.6, 4.4, true); $this->chefe->cd = 1.8; $this->todos(['t' => 'chefe', 'b' => $this->chefe->id]); break; }
+        if (!$this->chefe) foreach ($vivos as $j) if ($j->x < -.4 && $j->z > 0 && $j->z < 7.6) { $this->chefe = $this->bicho('chefe', $this->m['CHICO']['x'], $this->m['CHICO']['z'], true); $this->chefe->cd = 1.8; $this->tranca(true); $this->todos(['t' => 'chefe', 'b' => $this->chefe->id]); break; }
         if ($vivos && ($this->tCampo -= $dt) < 0) { $this->tCampo = .25; $this->fis->calculaCampo(array_map(fn($j) => [$j->x, $j->z], $vivos)); }
         foreach ($this->bichos as $b) $this->pensa($b, $dt);
         if (($this->tPlacar -= $dt) < 0) { $this->tPlacar = 1; $this->todos(['t' => 'placar', 'j' => $this->placar()]); }

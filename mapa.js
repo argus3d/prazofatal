@@ -2,12 +2,13 @@
 // as persianas na parede norte (z=0) e as janelas de ferro na parede sul (z=13). Unidade: metro.
 // Ao sul (z > 13.3) fica a ala de estúdios. Ao norte (z < 0) uma escada desce para o andar de baixo (y = PB):
 // ele fica ao lado do escritório, nunca embaixo, e por isso cada ponto (x, z) tem um só piso.
-const ALT = 3.2, PISO2 = .25; // pé-direito e altura do tablado
+const ALT = 3.2, PISO2 = .25, HG = 6; // pé-direito, altura do tablado e pé-direito do galpão do Seu Chico
+const GAL = { x0: -30, x1: -5.6, z0: 0, z1: 20 }; // galpão de equipamentos
 let X, cena, colis = [], portas = [], alvos = [], soltos = [], maquinas = [], estudios = [], matCor, matTex = {};
 const ESC = { x0: 21.2, x1: 23.2, z0: -1.5, z1: -7.5, n: 20 }; // escada: topo em z0, pé em z1
 const naEscada = (x, z) => z < -.3 && z > ESC.z1 && x > ESC.x0 && x < ESC.x1;
 const base = z => z < -.3 ? PB : 0; // piso mais baixo do ponto
-const teto = (x, z) => z < -.3 && !naEscada(x, z) ? PB + 3 : ALT;
+const teto = (x, z) => x < GAL.x1 && z > 0 ? HG : z < -.3 && !naEscada(x, z) ? PB + 3 : ALT;
 function terreno(x, z) { if (naEscada(x, z)) return z > ESC.z0 ? 0 : (z - ESC.z0) * PB / (ESC.z1 - ESC.z0); return z < -.3 ? PB : x < 0 ? PISO2 : 0; } // altura do chão sem os móveis
 
 // Junta muitas caixas coloridas em uma única malha
@@ -47,20 +48,19 @@ function montaMapa() {
   const parede = (x0, z0, x1, z1, y0 = 0, y1 = ALT, cor = '#efece6') => { B.caixa((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, cor); colide((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, y0, y1); };
   // pisos e tetos
   piso(X.carpete, 0, 0, 24, 13, 0); piso(X.carpete, -5, 9, 0, 13, PISO2); piso(X.teto, -5, 0, 24, 13, ALT, true);
-  piso(X.chroma, -11, 0, -6, 8.7, PISO2 + .005); piso(X.carpete, -6, 0, -.3, 9, PISO2); piso(X.espuma, -11, 0, -.3, 8.7, ALT - .01, true);
+  piso(X.carpete, GAL.x1, 0, -.3, 9, PISO2); piso(X.espuma, GAL.x1, 0, -.3, 8.7, ALT - .01, true);
   piso(X.carpete, -4.5, 13, .5, 17, PISO2); piso(X.teto, -4.5, 13.3, .5, 17, ALT, true); piso(X.sala, 24, 3, 30, 9, 0); piso(X.teto, 24.3, 3, 30, 9, ALT, true); piso(X.carpete, 24, 11, 27, 13, 0); piso(X.teto, 24.3, 11, 27, 13, ALT, true);
-  colide(-5.5, 8.5, 11, 17, -1, PISO2); // tablado inteiro
+  colide(-15, 10, 30, 20, -1, PISO2); // tablado inteiro, com o galpão
   B.caixa(.01, 0, 11, .03, PISO2, 4, '#4d5256'); for (let i = 0; i < 4; i++) B.caixa(.02, PISO2 - .06, 9.5 + i, .05, .07, .28, '#f1d419');
   // paredes do salão
-  parede(-11.3, -.3, ESC.x0, 0); parede(ESC.x1, -.3, 24.3, 0); parede(ESC.x0, -.3, ESC.x1, 0, 2.4); parede(-.3, 0, 0, 9);
-  parede(-11.3, 8.7, -2.6, 9); parede(-1.4, 8.7, -.3, 9); parede(-2.6, 8.7, -1.4, 9, 2.4); // parede da porta do estúdio
+  parede(GAL.x1, -.3, ESC.x0, 0); parede(ESC.x1, -.3, 24.3, 0); parede(ESC.x0, -.3, ESC.x1, 0, 2.4); parede(-.3, 0, 0, 9);
+  parede(GAL.x1, 8.7, -2.6, 9); parede(-1.4, 8.7, -.3, 9); parede(-2.6, 8.7, -1.4, 9, 2.4); // parede da porta do estúdio
   parede(-5.3, 9, -5, 13.3); parede(-5, 13, -2.6, 13.3); parede(-1.4, 13, 21.9, 13.3); parede(23.3, 13, 24.3, 13.3); parede(21.9, 13, 23.3, 13.3, 2.3); parede(-2.6, 13, -1.4, 13.3, 2.4);
   parede(24, 0, 24.3, 5); parede(24, 6.2, 24.3, 11.3); parede(24, 5, 24.3, 6.2, 2.2); parede(24, 11.3, 24.3, 12.7, 2.3); parede(24, 12.7, 24.3, 13);
   // depósito de Natal, sala do servidor, corredor da saída, estúdio
   parede(-4.8, 13.3, -4.5, 17.3); parede(.5, 13.3, .8, 17.3); parede(-4.8, 17, .8, 17.3);
   parede(24.3, 2.7, 30.3, 3, 0, ALT, '#5c6472'); parede(24.3, 9, 30.3, 9.3, 0, ALT, '#5c6472'); parede(30, 3, 30.3, 9, 0, ALT, '#5c6472');
   parede(24.3, 10.7, 27.3, 11); parede(24.3, 13, 27.3, 13.3); parede(27, 11, 27.3, 13, 0, ALT, '#fff6c8');
-  parede(-11.3, 0, -11, 8.7, 0, ALT, '#22c53f');
   // rodapés
   for (const [x, z, w, d] of [[10.6, .02, 21.2, .04], [23.6, .02, .8, .04], [.02, 4.5, .04, 9], [10.95, 12.98, 21.9, .04], [23.65, 12.98, .7, .04], [23.98, 2.5, .04, 5], [23.98, 8.7, .04, 5]]) B.caixa(x, 0, z, w, .22, d, '#d9dad6');
   // parede do mural
@@ -128,16 +128,16 @@ function montaMapa() {
   for (const z of [3.5, 8.5]) for (const x of [26.4, 27.5, 28.6]) { B.caixa(x, 0, z, .9, 2.2, .8, '#1a1c22'); colide(x, z, .9, .8, 0, 2.2); placa(X.sala, x, 1.1, z + (z < 6 ? .41 : -.41), .85, 2.1, z < 6 ? 0 : S, { luz: 1 }); }
   B.caixa(29.2, 0, 6, .6, .8, .6, '#6a6e7c'); colide(29.2, 6, .6, .6, 0, .8);
   // estúdio: refletores, câmeras em tripé, teleprompter, espuma acústica
-  piso2Parede(X.espuma, -5.65, 1.7, 8.69, 6.1, 2.9, S, 3); piso2Parede(X.espuma, -.31, 1.7, 4.4, 8.6, 2.9, L_, 4); piso2Parede(X.chroma, -8.5, 1.7, .01, 5, 2.9, N, 3);
-  for (const [x, z] of [[-4.2, 1.2], [-4.2, 7.2]]) { B.caixa(x, PISO2, z, .05, 2, .05, '#222').caixa(x, PISO2, z, .6, .04, .05, '#222').caixa(x, PISO2, z, .05, .04, .6, '#222').caixa(x, 2.1, z, .16, .7, .9, '#191a1e'); colide(x, z, .25, .25, 0, 2.6); const m = new THREE.Mesh(new THREE.PlaneGeometry(.84, .62), new THREE.MeshBasicMaterial({ color: '#fffbe8' })); m.position.set(x - .085, 2.45, z); m.rotation.y = L_; cena.add(m); }
+  piso2Parede(X.espuma, -4.1, 1.7, 8.69, 2.9, 2.9, S, 2); piso2Parede(X.espuma, -.31, 1.7, 4.4, 8.6, 2.9, L_, 4);
+  for (const [x, z] of [[-4.2, 1.6]]) { B.caixa(x, PISO2, z, .05, 2, .05, '#222').caixa(x, PISO2, z, .6, .04, .05, '#222').caixa(x, PISO2, z, .05, .04, .6, '#222').caixa(x, 2.1, z, .16, .7, .9, '#191a1e'); colide(x, z, .25, .25, 0, 2.6); const m = new THREE.Mesh(new THREE.PlaneGeometry(.84, .62), new THREE.MeshBasicMaterial({ color: '#fffbe8' })); m.position.set(x - .085, 2.45, z); m.rotation.y = L_; cena.add(m); }
   for (const z of [3, 5.4]) { B.caixa(-3, PISO2, z, .08, 1.15, .08, '#26272c').caixa(-3, PISO2, z, .7, .04, .06, '#26272c').caixa(-3, PISO2, z, .06, .04, .7, '#26272c').caixa(-3, 1.4, z, .5, .28, .24, '#17181b').caixa(-3.32, 1.45, z, .2, .18, .18, '#0d0d10').caixa(-3, 1.68, z, .2, .05, .05, '#d11f1f'); colide(-3, z, .35, .35, 0, 1.7); }
   cena.add(B.malha());
 
   // portas
   const porta = (nome, tex, x, z, w, h, y, eixoX) => { const m = new THREE.Mesh(new THREE.BoxGeometry(eixoX ? w : .12, h, eixoX ? .12 : w), new THREE.MeshPhongMaterial({ map: tex, shininess: 0, specular: 0 })); m.position.set(x, y + h / 2, z); cena.add(m); const p = { nome, m, x, z, y0: y + h / 2, h, a: 0, abre: false, c: colide(x, z, eixoX ? w : .3, eixoX ? .3 : w, 0, y + h) }; portas.push(p); };
-  montaEstudios(porta, mesa, solta, gCad); montaAndarDeBaixo(solta, gCad);
+  montaGalpao(solta, gCad, gm, telas, rach); montaEstudios(porta, mesa, solta, gCad); montaAndarDeBaixo(solta, gCad);
   // lajes: chão e teto também seguram tiros
-  colide(9.5, 11.5, 41.6, 23.6, PB, 0); colide(15, -11, 32, 21.4, PB - 1, PB); colide(9.5, 7.9, 41.6, 30.8, ALT, ALT + .2);
+  colide(9.5, 11.5, 41.6, 23.6, PB, 0); colide(15, -11, 32, 21.4, PB - 1, PB); colide(12.35, 7.9, 35.9, 30.8, ALT, ALT + .2); colide((GAL.x0 + GAL.x1) / 2, 10, 25, 20.6, HG, HG + .2);
   colide(15, -14.55, 30.6, 13.5, PB + 3, PB + 3.1); colide(10.3, -4.1, 21.2, 7.4, PB + 3, PB + 3.1); colide(26.9, -4.1, 6.8, 7.4, PB + 3, PB + 3.1);
   porta('estudio', X.portaest, -2, 8.85, 1.2, 2.15, PISO2, true); porta('servidor', X.porta, 24.15, 5.6, 1.2, 2.2, 0, false); porta('saida', X.vermelha, 24.1, 12, 1.4, 2.3, 0, false);
 }
@@ -157,6 +157,65 @@ function maquinaCafe(B, x, z, ry) { // y do piso vem do terreno
   const y = terreno(x, z), v = Math.abs(Math.sin(ry)) > .5, f = [Math.sin(ry), Math.cos(ry)];
   B.em(x, y, z, ry).caixa(0, 0, 0, .8, .9, .6, '#5b4634').caixa(0, .9, 0, .84, .04, .64, '#2a2320').caixa(0, .94, -.04, .66, .8, .46, '#1d1e23').caixa(0, 1.74, -.04, .7, .06, .5, '#c02638').caixa(0, .94, .2, .4, .03, .16, '#8d9299').caixa(-.32, .94, .2, .09, .14, .09, '#f4f1ea').caixa(-.32, 1.08, .2, .09, .1, .09, '#e9e4d8').em(0, 0, 0);
   placa(X.cafemaq, x + f[0] * .195, y + 1.34, z + f[1] * .195, .62, .78, ry, { luz: 1 }); colide(x, z, v ? .6 : .8, v ? .8 : .6, y, y + 1.8); maquinas.push({ x, y, z, volta: 0 });
+}
+
+// Galpão de equipamentos do Seu Chico: estantes, cases, grua, trilho, videowall e fundo verde gigante.
+// As colisões não podem usar sorteio: navegador e servidor precisam do mesmo mapa.
+function montaGalpao(solta, gCad, gm, telas, rach) {
+  const B = new Bloco(), N = 0, L_ = -Math.PI / 2, O = Math.PI / 2, S = Math.PI, { x0, x1, z1 } = GAL, P2 = PISO2, cz = '#343846', lim = [x0 + .4, 1.3, x1 - .4, z1 - .4];
+  const muro = (a, b, c, d, y0 = 0, y1 = HG, cor = cz) => { B.caixa((a + c) / 2, y0, (b + d) / 2, c - a, y1 - y0, d - b, cor); colide((a + c) / 2, (b + d) / 2, c - a, d - b, y0, y1); };
+  piso(X.carpete, x0, 0, x1, z1, P2); piso(X.chroma, x0, 2, -24, 18, P2 + .006); piso(X.espuma, x0, 0, x1, z1, HG, true);
+  muro(x0 - .3, -.3, x1, 0); muro(x0 - .3, z1, x1 + .3, z1 + .3); muro(x0 - .3, 0, x0, z1); muro(x1, 8.7, x1 + .3, z1); muro(x1, 0, x1 + .3, 8.7, ALT);
+  piso2Parede(X.chroma, x0 + .015, HG / 2, 10, 16, HG, O, 8); B.caixa(x0 + .06, P2, 10, .12, .12, 16, '#1fb93a');
+  for (const z of [1, 19]) piso2Parede(X.espuma, x0 + .016, HG / 2, z, 2, HG, O, 1); piso2Parede(X.espuma, x1 - .016, 3, 14.4, 11, 5, L_, 6);
+  // placas
+  placa(letreiro('EQUIPAMENTOS · FALAR COM SEU CHICO', '#f6cf1c', '#1b1d2d'), -2, 2.72 + .1, 9.015, 2.3, .36, N, { luz: 1 });
+  placa(letreiro('ASSINE O CADERNINHO', '#c81d2a', '#fff'), -4.4, 2.3, .02, 2, .34, N, { luz: 1 }); placa(letreiro('PEGOU? DEVOLVE!', '#f6cf1c', '#1b1d2d'), -17, 3.6, .02, 6, 1, N, { luz: 1 });
+  B.caixa(-4.4, P2, .4, .7, 1, .5, '#5a3218').caixa(-4.4, P2 + 1, .4, .8, .05, .6, '#8a5a35').caixa(-4.4, P2 + 1.05, .42, .34, .04, .44, '#1f55a8').caixa(-4.4, P2 + 1.09, .42, .3, .01, .4, '#fff'); colide(-4.4, .4, .8, .6, 0, P2 + 1.05);
+  // uma prateleira de equipamento: câmera, lentes, maleta, baterias, monitorzinho, microfones
+  const pega = (k, x, y) => {
+    const c = ['#17181b', '#23262d', '#2c3038'][k % 3];
+    if (k % 6 == 0) B.caixa(x, y, 0, .3, .24, .3, c).caixa(x, y + .05, .23, .15, .15, .2, '#0d0d10').caixa(x, y + .06, .335, .1, .1, .01, '#3a6ea8').caixa(x, y + .26, 0, .06, .05, .24, '#26272c').caixa(x + .1, y + .2, .155, .04, .03, .01, '#ff2a2a');
+    if (k % 6 == 1) for (const d of [-.17, 0, .17]) B.caixa(x + d, y, .05, .13, .2 + Math.abs(d), .13, '#0f1013').caixa(x + d, y + .12, .05, .14, .03, .14, d ? '#c81d2a' : '#f6cf1c');
+    if (k % 6 == 2) B.caixa(x, y, 0, .52, .34, .4, ['#f08a24', '#1f6fc4', '#3d434c'][k % 3]).caixa(x, y + .16, .21, .54, .03, .02, '#c6ccd2').caixa(x, y + .22, .22, .16, .05, .03, '#111');
+    if (k % 6 == 3) for (const d of [-.18, -.06, .06, .18]) B.caixa(x + d, y, .08, .1, .16, .18, '#2b2e35').caixa(x + d, y + .1, .172, .05, .02, .01, d > .1 ? '#f0542d' : '#54d46a');
+    if (k % 6 == 4) B.caixa(x, y + .04, .05, .46, .3, .05, '#101114').caixa(x, y + .07, .078, .4, .23, .005, '#2f7dff').caixa(x, y, .05, .2, .04, .16, '#222');
+    if (k % 6 == 5) for (const d of [-.15, 0, .15]) B.caixa(x + d, y, .05, .05, .22, .05, '#8d9299').caixa(x + d, y + .22, .05, .1, .11, .1, d ? '#1b1b1f' : '#c81d5a');
+  };
+  let ke = 0; const estante = (x, z, w, ry, h = 2.45) => {
+    B.em(x, P2, z, ry); for (const a of [-1, 1]) for (const b of [-.36, .36]) B.caixa(a * (w / 2 - .03), 0, b, .06, h, .06, '#f08a24');
+    for (let n = 0; n < 4; n++) { const y = .1 + n * .66; B.caixa(0, y, 0, w, .05, .78, '#8d9299'); const q = Math.floor(w / .66); for (let i = 0; i < q; i++) pega(ke++ * 5 + n, (i - (q - 1) / 2) * .66, y + .05); }
+    B.em(0, 0, 0); const v = Math.abs(Math.sin(ry)) > .5; colide(x, z, v ? .8 : w, v ? w : .8, 0, P2 + h);
+  };
+  for (const x of [-27.4, -23.4, -19.4, -15.4, -11.4]) estante(x, .5, 3.5, N); for (const z of [11, 14.8, 18]) estante(x1 - .5, z, 2.7, L_);
+  estante(-10.6, 12.6, 3.4, N); estante(-10.6, 16.2, 3.4, S); estante(-17.4, 13.6, 3.4, N);
+  // cases com rodinha: servem de cobertura
+  const caso = (x, z, w, h, d, cor) => { B.caixa(x, P2 + .1, z, w, h, d, cor); for (const a of [-1, 1]) for (const b of [-1, 1]) B.caixa(x + a * (w / 2 - .02), P2 + .1, z + b * (d / 2 - .02), .06, h + .01, .06, '#c6ccd2').caixa(x + a * (w / 2 - .1), P2, z + b * (d / 2 - .1), .09, .1, .09, '#111'); B.caixa(x, P2 + .1 + h * .68, z, w + .02, .04, d + .02, '#c6ccd2').caixa(x, P2 + .1 + h * .35, z + d / 2 + .01, .3, .1, .02, '#c6ccd2'); colide(x, z, w, d, 0, P2 + .1 + h); };
+  for (const a of [[-12, 3.4, 1.4, 1.1, .8, '#1b1c22'], [-12.4, 8.6, 1.2, 1.5, .9, '#23315c'], [-18.8, 7.2, 1.6, 1.1, .9, '#1b1c22'], [-20.6, 16.4, 1.3, 1.5, .9, '#5c1c2a'], [-7.4, 9.9, 1.2, .9, .8, '#1b1c22'], [-26.6, 18.9, 1.5, 1.2, .9, '#23315c'], [-28.9, 18.9, 1.2, 1.7, .9, '#1b1c22'], [-15, 11.6, 1, .8, .7, '#5c1c2a']]) caso(...a);
+  // câmeras em tripé, uma de olho no fundo verde e outras espalhadas
+  const tripe = (x, z, ry) => { B.em(x, P2, z, ry).caixa(0, 0, 0, .09, 1.3, .09, '#26272c').caixa(0, .02, 0, .9, .04, .06, '#26272c').caixa(0, .02, 0, .06, .04, .9, '#26272c').caixa(0, 1.3, 0, .3, .34, .6, '#17181b').caixa(0, 1.36, .4, .22, .22, .26, '#0d0d10').caixa(0, 1.38, .535, .15, .15, .01, '#3a6ea8').caixa(0, 1.67, -.1, .07, .07, .28, '#26272c').caixa(.2, 1.48, -.26, .2, .14, .03, '#3a8bff').caixa(-.1, 1.64, .24, .06, .06, .06, '#ff2a2a').em(0, 0, 0); colide(x, z, .4, .4, 0, P2 + 1.75); };
+  tripe(-22.2, 6.4, L_); tripe(-22.2, 13.6, L_); tripe(-8.6, 7.4, L_); tripe(-14.6, 2.6, .5);
+  // trilho com carrinho (dolly)
+  for (const x of [-23.45, -22.75]) B.caixa(x, P2, 10, .07, .07, 5.4, '#c6ccd2'); for (let i = 0; i < 7; i++) B.caixa(-23.1, P2, 7.6 + i * .8, .9, .04, .1, '#5a4634');
+  B.caixa(-23.1, P2 + .07, 10.4, 1, .16, 1.3, '#26272c').caixa(-23.1, P2 + .23, 10.4, .16, 1.1, .16, '#8d9299').caixa(-23.2, P2 + 1.33, 10.4, .66, .36, .32, '#17181b').caixa(-23.68, P2 + 1.4, 10.4, .3, .22, .22, '#0d0d10').caixa(-22.7, P2 + .23, 10.9, .4, .5, .4, '#c81d5a'); colide(-23.1, 10.4, 1, 1.3, 0, P2 + 1.7);
+  // grua: base com contrapeso e braço comprido por cima
+  B.caixa(-19.6, P2, 4.2, 1.1, .2, 1.1, '#26272c').caixa(-19.6, P2 + .2, 4.2, .22, 2.9, .22, '#f6cf1c').caixa(-21.6, P2 + 3.05, 4.2, 7.4, .16, .16, '#c6ccd2').caixa(-21.6, P2 + 3.35, 4.2, 7.4, .06, .06, '#8d9299').caixa(-18.1, P2 + 2.75, 4.2, .6, .7, .6, '#1b1c22').caixa(-25.2, P2 + 2.5, 4.2, .08, .6, .08, '#8d9299').caixa(-25.3, P2 + 2.2, 4.2, .6, .34, .32, '#17181b').caixa(-25.72, P2 + 2.27, 4.2, .26, .2, .2, '#0d0d10'); for (let i = 0; i < 9; i++) B.caixa(-24.8 + i * .8, P2 + 3.2, 4.2, .05, .18, .05, '#8d9299'); colide(-19.6, 4.2, 1.1, 1.1, 0, P2 + 1.2); colide(-19.6, 4.2, .3, .3, 0, P2 + 3.2);
+  // luz: softboxes para o verde e treliça com refletores
+  const face = (x, y, z, w, h, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: '#fffbe8' })); m.position.set(x, y, z); m.rotation.y = ry; cena.add(m); };
+  for (const z of [3.2, 16.8]) { B.caixa(-24.6, P2, z, .07, 2.8, .07, '#222').caixa(-24.6, P2, z, .9, .04, .07, '#222').caixa(-24.6, P2, z, .07, .04, .9, '#222').caixa(-24.6, 2.6, z, .24, 1.3, 1.6, '#191a1e'); face(-24.73, 3.25, z, 1.5, 1.2, L_); colide(-24.6, z, .3, .3, 0, 3.9); }
+  for (const z of [3.5, 10, 16.5]) { for (const y of [5.1, 5.45]) B.caixa(-17.8, y, z, 24.2, .06, .06, '#c6ccd2'); for (let x = -29; x < -6; x += 1.2) B.caixa(x, 5.1, z, .05, .4, .05, '#8d9299'); for (let x = -27; x < -6; x += 3) { B.caixa(x, 4.62, z, .4, .46, .4, '#17181b').caixa(x, 4.58, z, .3, .04, .3, '#fff3b0'); } }
+  for (let x = -27; x < -6; x += 5) for (const z of [6.7, 13.3]) lampada(x, HG, z, 2.4, .6);
+  // videowall na parede sul e mesa de corte com monitores que quebram
+  const vw = [X.barras, X.azul, X.telao, X.azul, X.fundos[1], X.graficos, X.barras, X.quebrada, X.azul, X.agenda, X.azul, X.barras]; B.caixa(-15.6, 1.35, z1 - .06, 9.8, 4.2, .1, '#0d0e12');
+  for (let i = 0; i < 12; i++) placa(vw[i], -19.2 + (i % 4) * 2.4, 2.1 + (i / 4 | 0) * 1.36, z1 - .125, 2.3, 1.28, S, { luz: 1 });
+  B.caixa(-15.6, P2, 17.6, 5, .72, .9, '#23262d').caixa(-15.6, P2 + .72, 17.6, 5.1, .05, 1, '#5a4634').caixa(-15.6, P2 + .77, 17.3, 1.5, .05, .36, '#2c3038'); colide(-15.6, 17.6, 5.1, 1, 0, P2 + .77); for (let i = 0; i < 14; i++) for (const r of [0, 1]) B.caixa(-16.24 + i * .1, P2 + .82, 17.22 + r * .14, .06, .02, .08, ['#c81d2a', '#54d46a', '#f6cf1c', '#fff'][(i + r) % 4]);
+  for (let i = 0; i < 6; i++) { const x = -17.8 + i * .88, g = new THREE.Group(); g.add(new THREE.Mesh(gm.corpo, matCor)); const t = new THREE.Mesh(gm.tela, telas[i % telas.length]); t.position.set(0, .275, .022); g.add(t); g.position.set(x, P2 + .77, 17.85); g.rotation.y = S; cena.add(g); alvos.push({ tipo: 'monitor', x, y: P2 + 1.04, z: 17.85, r: .27, hp: 12, hp0: 12, g, t, bom: t.material, ruim: rach }); }
+  for (const x of [-17.2, -15.6, -14]) solta(gCad, x, 16.6, .3, S, P2, lim);
+  // carretéis de cabo, refletores no chão e claquetes
+  for (const [x, z, c] of [[-9.2, 1.7, '#f08a24'], [-21.6, 18.4, '#c81d2a'], [-13.4, 5.9, '#1f6fc4'], [-28.6, 1.7, '#f08a24']]) { B.caixa(x, P2, z, .5, .06, .5, c).caixa(x, P2 + .06, z, .34, .3, .34, '#111').caixa(x, P2 + .36, z, .5, .06, .5, c); placa(X.cabo, x + .8, P2 + .02, z + .4, 1.8, .9, x, { t: 1, chao: 1 }); }
+  for (const [x, z, r] of [[-20, 9.8, 1], [-16.6, 8.9, 2], [-11, 10.6, 0]]) placa(X.cabo, x, P2 + .02, z, 3, 1.5, r, { t: 1, chao: 1 });
+  for (const [x, z] of [[-6.1, 9.4], [-29.6, 1.2]]) { const m = new Bloco().caixa(0, 0, 0, .2, .52, .2, '#d11f1f').caixa(0, .2, 0, .21, .12, .21, '#f3f0e6').caixa(0, .52, 0, .08, .1, .08, '#222').malha(); m.position.set(x, P2, z); cena.add(m); alvos.push({ tipo: 'extintor', x, y: P2 + .3, z, r: .24, hp: 10, hp0: 10, g: m }); }
+  cena.add(B.malha());
 }
 
 function montaEstudios(porta, mesa, solta, gCad) {
@@ -273,7 +332,7 @@ function raio(ox, oy, oz, dx, dy, dz, max) { // distância até a primeira caixa
   return best;
 }
 function ve(a, ay, b, by) { const dx = b.x - a.x, dy = by - ay, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1; return raio(a.x, ay, a.z, dx / d, dy / d, dz / d, d) >= d - .05; }
-const GX = -12, GZ = -22, CEL = .5, GW = 86, GH = 92; // grade do caminho até o jogador
+const GX = -31, GZ = -22, CEL = .5, GW = 124, GH = 92; // grade do caminho até o jogador
 const campo = { chao: new Int16Array(GW * GH), ar: new Int16Array(GW * GH) };
 const cel = (x, z) => Math.floor((z - GZ) / CEL) * GW + Math.floor((x - GX) / CEL);
 function calculaCampo(px, pz, mais = []) { // mais: outros jogadores; cada monstro segue para o mais próximo

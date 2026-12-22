@@ -4,14 +4,14 @@ class Sala {
   constructor(codigo, dif, max) { this.codigo = codigo; this.dif = Math.max(0, Math.min(2, dif | 0)); this.max = max; this.jog = new Map(); this.prox = 1; this.zera(); }
   zera() {
     this.bichos = new Map(); this.itens = new Map(); this.abertas = new Set(); this.quebrados = new Set(); this.atrasados = []; this.chefe = null; this.maq = maquinas.map(() => 0); this.fundos = estudios.map((e, i) => i); this.tempo = this.tCampo = this.tPlacar = 0; this.t0 = performance.now() >>> 0;
-    this.chave = this.cracha = this.venceu = this.fim = this.armario = false;
+    this.preso = this.chave = this.cracha = this.venceu = this.fim = this.armario = false;
     for (const a of [...MONSTROS, ...(this.dif == 2 ? MONSTROS_SENIOR : [])]) this.bicho(...a); for (const [k, x, z, y] of COISAS) this.itens.set(this.prox++, { k, x, z, y: y ?? terreno(x, z), volta: 0, mapa: true });
   }
   // ---------- rede ----------
   todos(e, menos) { const s = JSON.stringify(e); for (const j of this.jog.values()) if (j != menos) j.manda(s); }
   bin(d, menos) { for (const j of this.jog.values()) if (j != menos) j.manda(d); }
   estado() {
-    return { t: this.t0, dif: this.dif, tempo: this.tempo, itens: [...this.itens].filter(([, i]) => !i.volta).map(([id, i]) => [id, i.k, i.x, i.z, i.y]), portas: [...this.abertas], quebrados: [...this.quebrados], chave: this.chave, cracha: this.cracha, venceu: this.venceu, fundos: this.fundos, maq: this.maq.map(t => Math.max(0, t - this.tempo)), jog: [...this.jog.values()].map(j => [j.id, j.nome]) };
+    return { t: this.t0, dif: this.dif, tempo: this.tempo, itens: [...this.itens].filter(([, i]) => !i.volta).map(([id, i]) => [id, i.k, i.x, i.z, i.y]), portas: [...this.abertas], quebrados: [...this.quebrados], chave: this.chave, cracha: this.cracha, venceu: this.venceu, preso: this.preso, fundos: this.fundos, maq: this.maq.map(t => Math.max(0, t - this.tempo)), jog: [...this.jog.values()].map(j => [j.id, j.nome]) };
   }
   entra(c, m) {
     if (this.jog.has(c.id)) return; if (m.h !== assinatura()) { c.manda(JSON.stringify({ t: 'erro', m: 'Vocês estão com versões diferentes do jogo. Os dois precisam recarregar a página.' })); return; }
@@ -37,8 +37,8 @@ class Sala {
         for (const g of e.l.slice(0, 40)) { const b = Array.isArray(g) && this.bichos.get(g[0]); if (!b || !perto(b, 45)) continue; const d = Math.min(100, Math.max(0, +g[1] || 0), c.folego); c.folego -= d; this.fere(b, d, +g[2] || 0, +g[3] || 0, c); } return;
       case 'pega': { const it = this.itens.get(i); if (!it || it.volta || !c.vivo || !perto(it, 3) || it.k == 'cafeteira' || it.k == 'lancador') return;
         if (it.mapa && CONSUMO.includes(it.k)) it.volta = this.tempo + 25; else this.itens.delete(i); this.todos({ t: 'pegou', i, por: c.id }); if (it.k == 'chave' || it.k == 'cracha') { this[it.k] = true; this.todos({ t: it.k, por: c.id }); this.onda(it.k); } return; }
-      case 'porta': { const p = portas.find(p => p.nome === e.n); if (!p || this.abertas.has(p.nome) || !perto(p, 4) || (p.nome == 'servidor' && !this.chave) || (p.nome == 'estudio' && !this.cracha)) return;
-        if (p.nome == 'saida') { if (this.venceu) this.acaba(true); return; } this.abertas.add(p.nome); this.depois(.5, () => { p.c.on = false; }); this.todos({ t: 'porta', n: p.nome }, c); return; }
+      case 'porta': { const p = portas.find(p => p.nome === e.n); if (!p || this.abertas.has(p.nome) || !perto(p, 4) || (p.nome == 'servidor' && !this.chave) || (p.nome == 'estudio' && (!this.cracha || this.preso))) return;
+        if (p.nome == 'saida') { if (this.venceu) this.acaba(true); return; } this.abertas.add(p.nome); this.depois(.5, () => { if (this.abertas.has(p.nome)) p.c.on = false; }); this.todos({ t: 'porta', n: p.nome }, c); return; }
       case 'quebra': if (!alvos[i] || this.quebrados.has(i)) return; this.quebrados.add(i); this.todos({ t: 'quebra', i }, c); return;
       case 'maq': if (!(this.maq[i] <= this.tempo)) return; this.maq[i] = this.tempo + CAFE_ESPERA; this.todos({ t: 'maq', i, por: c.id }); return;
       case 'fundo': if (this.fundos[i] === undefined) return; this.fundos[i] = (this.fundos[i] + 1) % 4; this.todos({ t: 'fundo', i, f: this.fundos[i] }); return;
@@ -62,13 +62,15 @@ class Sala {
     b.hp -= d / (1 + .35 * (this.jog.size - 1)); if (b.est == 'quieto') { b.est = 'caça'; this.todos({ t: 'voz', b: b.id }); } // mais gente na sala, monstros mais duros
     if (b.hp > 0) { if (rnd() < (b.tipo == 'chefe' ? .04 : .55)) { b.est = 'dor'; b.t = .22; const n = Math.hypot(fx, fz) || 1; anda(b, fx / n * .15, fz / n * .15, b.T.r, 1, .4); } return; }
     if (!this.bichos.delete(b.id)) return; if (por) por.mortes++; this.todos({ t: 'morreu', b: b.id, por: por ? por.id : -1 });
-    if (b.tipo == 'chefe') { this.venceu = true; this.todos({ t: 'venceu' }); for (const o of [...this.bichos.values()]) if (o.x < 0 && o.z > 0 && o.z < 9) this.fere(o, 9999, 0, 0); this.onda('vitoria'); } else if (por && rnd() < .5) this.item(['grampos', 'graos', 'cafe'][rnd(3) | 0], b.x, b.z);
+    if (b.tipo == 'chefe') { this.venceu = true; this.tranca(false); this.todos({ t: 'venceu' }); for (const o of [...this.bichos.values()]) if (naSala(o.x, o.z)) this.fere(o, 9999, 0, 0); this.onda('vitoria'); } else if (por && rnd() < .5) this.item(['grampos', 'graos', 'cafe'][rnd(3) | 0], b.x, b.z);
   }
+  tranca(v) { this.preso = v; this.abertas[v ? 'delete' : 'add']('estudio'); portas.find(p => p.nome == 'estudio').c.on = v; } // galpão do Seu Chico
   dispara(e, j, ang = 0) { const y = e.y + e.T.h * .5, a = j.x - e.x, b = j.y + 1.15 - y, c = j.z - e.z, k = e.T.vt / (Math.hypot(a, b, c) || 1), co = Math.cos(ang), s = Math.sin(ang); this.todos({ t: 'tiro', b: e.n, p: [e.x, y, e.z, (a * co - c * s) * k, b * k, (a * s + c * co) * k].map(v => +v.toFixed(2)) }); }
   pensa(e, dt) {
     const T = e.T, chefe = e.tipo == 'chefe', bug = e.tipo == 'bug'; let j = null, m = 1e9; for (const o of this.jog.values()) if (o.vivo && o.pronto) { const k = Math.hypot(o.x - e.x, o.z - e.z) + Math.abs(o.y - e.y) * .5; if (k < m) { m = k; j = o; } }
     e.t -= dt; e.f += dt; if (!j) { e.q = 0; return; } const dx = j.x - e.x, dz = j.z - e.z, d = Math.hypot(dx, dz) || .01; let novo = false;
-    if ((e.tve -= dt) < 0 || e.alvo != j) { e.tve = .15; e.alvo = j; novo = true; e.ve = d < 16 && ve(e, e.y + T.h * (e.est == 'quieto' ? .7 : .6), j, j.y + 1.4); }
+    if ((e.tve -= dt) < 0 || e.alvo != j) { e.tve = .15; e.alvo = j; novo = true; e.ve = d < (chefe ? 40 : 16) && ve(e, e.y + T.h * (e.est == 'quieto' ? .7 : .6), j, j.y + 1.4); }
+    if (chefe && (e.papo = (e.papo ?? 8) - dt) < 0) { e.papo = rnd(9, 14); this.todos({ t: 'chico', i: rnd(CHICO.provoca.length) | 0 }); }
     e.q = 0; if (e.est == 'quieto') { if (novo && d < 15 && e.ve) { e.est = 'caça'; e.cd = rnd(.6, 1.6); this.todos({ t: 'voz', b: e.id }); } e.q = Math.sin(e.f * 3) > 0 ? 1 : 0; return; }
     if (e.est == 'dor') { e.q = 3; if (e.t <= 0) e.est = 'caça'; }
     else if (e.est == 'ataque') {
@@ -83,7 +85,7 @@ class Sala {
       if (bug && d < 1.25 && e.cd <= 0) { e.est = 'ataque'; e.t = .22; } else if (T.alc && v && d < T.alc && e.cd <= 0) { e.est = 'ataque'; e.t = chefe ? .55 : .45; e.rep = e.hp < e.max * .5 ? 1 : 0; if (rnd() < .5) this.todos({ t: 'voz', b: e.id }); }
       if (d > min || !v) { const r = v && d < 2.2 ? [dx / d, dz / d] : rumo(e.x, e.z, T.voa) || (v ? [dx / d, dz / d] : null); if (r) { const s = T.vel * (chefe && e.hp < e.max * .35 ? 1.6 : 1) * dt, l = T.voa ? Math.sin(e.f * 2 + e.s) * .6 : 0; if (!anda(e, (r[0] - r[1] * l) * s, (r[1] + r[0] * l) * s, chefe ? .4 : .22, T.voa ? .5 : 1, .4)) anda(e, r[0] * s, r[1] * s, .15, .6, .4); } }
       else { const l = Math.sin(e.f * .8 + e.s) > 0 ? 1 : -1; anda(e, -dz / d * l * T.vel * .55 * dt, dx / d * l * T.vel * .55 * dt, .3, 1, .4); }
-      if (chefe) { const f = e.hp < e.max * .35 ? 2 : e.hp < e.max * .7 ? 1 : 0; if (f > e.fase) { e.fase = f; this.todos({ t: 'fase', f }); this.onda('fase' + f); this.item('graos', -1.2, 5.5); this.item('cafe', -1.2, 2.2); } }
+      if (chefe) { const f = e.hp < e.max * .35 ? 2 : e.hp < e.max * .7 ? 1 : 0; if (f > e.fase) { e.fase = f; e.papo = 9; this.todos({ t: 'fase', f }); this.onda('fase' + f); for (const a of CHICO.ajuda) this.item(...a); } e.x = Math.min(e.x, CHICO.limite); }
     }
     for (const o of this.bichos.values()) if (o != e) { const a = e.x - o.x, b = e.z - o.z, r = T.r + o.T.r, k = Math.hypot(a, b); if (k < r && k > .01) anda(e, a / k * (r - k) * .3, b / k * (r - k) * .3, .2, .6, .4); }
     const g = T.voa ? Math.min(0, terreno(e.x, e.z)) + 1.5 + Math.sin(e.f * 2.4 + e.s) * .22 : chao(e.x, e.y, e.z, .1, .4); e.y += (g - e.y) * Math.min(1, dt * 12);
@@ -92,7 +94,7 @@ class Sala {
     if (this.fim) return; this.tempo += dt; const vivos = [...this.jog.values()].filter(j => j.vivo && j.pronto); for (const j of this.jog.values()) j.folego = Math.min(600, j.folego + 400 * dt);
     const ja = this.atrasados.filter(a => a[0] <= this.tempo); if (ja.length) { this.atrasados = this.atrasados.filter(a => a[0] > this.tempo); for (const a of ja) a[1](); }
     for (const [id, i] of this.itens) if (i.volta && i.volta <= this.tempo) { i.volta = 0; this.todos({ t: 'item', i: [id, i.k, i.x, i.z, i.y] }); }
-    if (!this.chefe && vivos.some(j => j.x < -.8 && j.z > 0 && j.z < 8)) { this.chefe = this.bicho('chefe', -8.6, 4.4, true); this.chefe.cd = 1.8; this.todos({ t: 'chefe', b: this.chefe.id }); }
+    if (!this.chefe && vivos.some(j => j.x < -.4 && j.z > 0 && j.z < 7.6)) { this.chefe = this.bicho('chefe', CHICO.x, CHICO.z, true); this.chefe.cd = 1.8; this.tranca(true); this.todos({ t: 'chefe', b: this.chefe.id }); }
     if (vivos.length && (this.tCampo -= dt) < 0) { this.tCampo = .25; calculaCampo(vivos[0].x, vivos[0].z, vivos.slice(1)); } for (const b of [...this.bichos.values()]) this.pensa(b, dt);
     if ((this.tPlacar -= dt) < 0) { this.tPlacar = 1; this.todos({ t: 'placar', j: this.placar() }); }
     const l = [...this.bichos.values()].slice(0, 110), d = new DataView(new ArrayBuffer(6 + l.length * 10)); d.setUint8(0, 3); d.setUint32(1, performance.now(), true); d.setUint8(5, l.length);

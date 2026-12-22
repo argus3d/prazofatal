@@ -2,7 +2,7 @@
 // Sozinho, tudo roda aqui. Em grupo (rede.sala), o servidor PHP manda nos monstros, itens e portas; aqui ficam seu movimento, mira e vida.
 {
 const $ = id => document.getElementById(id), calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const NOMES = { bug: 'Bug', relogio: 'Prazo', impressora: 'Impressora', chefe: 'Tela Azul' };
+const NOMES = { bug: 'Bug', relogio: 'Prazo', impressora: 'Impressora', chefe: 'Seu Chico' };
 const ARMAS = [
   { nome: 'Grampeador', cad: .2, dano: 11, n: 1, esp: .012, max: 200, som: 'grampo' },
   { nome: 'Cafeteira', cad: .8, dano: 9, n: 8, esp: .075, max: 50, som: 'cafe' },
@@ -25,7 +25,7 @@ addEventListener('resize', ajusta); ajusta();
 
 // ---------- sprites e partículas ----------
 const plano = new THREE.PlaneGeometry(1, 1); plano.translate(0, .5, 0); const planoC = new THREE.PlaneGeometry(1, 1);
-const quadros = {}; for (const k in DESENHO) { const [w, h, f] = DESENHO[k]; quadros[k] = [0, 1, 2, 3, 4].map(q => textura(w, h, contorno(f(q), w, h))); }
+const quadros = {}; for (const k in DESENHO) { const [w, h, f] = DESENHO[k]; quadros[k] = [0, 1, 2, 3, 4, 5].map(q => textura(w, h, contorno(f(q), w, h))); }
 const icone = {}; for (const k in ITENS) icone[k] = textura(64, 64, contorno(ITENS[k], 64, 64)); for (const k in TIROS) icone[k] = textura(64, 64, TIROS[k]);
 const sprite = (tex, geo, w, h) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, alphaTest: .5, side: 2 })); m.scale.set(w, h, 1); cena.add(m); return m; };
 const tira = m => { cena.remove(m); m.material.dispose(); };
@@ -53,9 +53,9 @@ const item = (k, x, z, y, id) => itens.push({ k, x, z, id, y: y ?? terreno(x, z)
 function novo(d, est) { // est: estado mandado pelo servidor
   dif = d; porId.clear(); golpes = null; tMin = est?.t || 0; mortos.clear(); bichos.forEach(e => tira(e.m)); itens.forEach(i => tira(i.m)); tiros.forEach(t => tira(t.m)); efeitos.forEach(e => e.m && tira(e.m)); bichos = []; itens = []; tiros = []; efeitos = []; parts.forEach(p => p.v = 0);
   for (const p of portas) { p.a = 0; p.abre = false; p.c.on = true; p.m.position.y = p.y0; } for (const a of alvos) { a.hp = a.hp0; a.g.visible = true; if (a.t) { a.t.material = a.bom; a.g.rotation.x = 0; } } for (const q of maquinas) q.volta = 0; estudios.forEach((e, i) => poeFundo(i, i)); for (const s of soltos) { s.x = s.x0; s.z = s.z0; s.vx = s.vz = s.vr = 0; s.m.position.set(s.x, s.y, s.z); s.m.rotation.set(0, s.r0, 0); }
-  J = { ...INICIO, vx: 0, vy: 0, vz: 0, pit: .04, hp: 100, ar: 0, am: [90, 0, 0], tem: [1, 0, 0], arma: 0, cd: 0, tiro: 0, chute: 0, bob: 0, chave: false, cracha: false, takes: 0, chefe: null, venceu: false, pts: 0, mortes: 0, seg: {}, dor: 0, riso: 0, chao: true, olho: 1.6, t0: 0 }; tempo = 0; alerta = 0; tremor = 0; fl = 0; clarao.intensity = 0; som.tensao(false);
+  J = { ...INICIO, vx: 0, vy: 0, vz: 0, pit: .04, hp: 100, ar: 0, am: [90, 0, 0], tem: [1, 0, 0], arma: 0, cd: 0, tiro: 0, chute: 0, bob: 0, chave: false, cracha: false, takes: 0, chefe: null, preso: false, venceu: false, pts: 0, mortes: 0, seg: {}, dor: 0, riso: 0, chao: true, olho: 1.6, t0: 0 }; tempo = 0; alerta = 0; tremor = 0; fl = 0; clarao.intensity = 0; som.tensao(false);
   if (est) {
-    tempo = est.tempo; J.chave = est.chave; J.cracha = est.cracha; J.venceu = est.venceu; if (J.cracha && !J.venceu) { alerta = 1; som.tensao(true); }
+    tempo = est.tempo; J.chave = est.chave; J.cracha = est.cracha; J.venceu = est.venceu; J.preso = est.preso; if (J.cracha && !J.venceu) { alerta = 1; som.tensao(true); }
     for (const [id, k, x, z, y] of est.itens) item(k, x, z, y, id); for (const n of est.portas) { const p = portas.find(p => p.nome == n); p.abre = true; p.a = .99; }
     for (const i of est.quebrados) { const a = alvos[i]; a.hp = 0; if (a.t) a.t.material = a.ruim; else a.g.visible = false; } est.fundos.forEach((f, i) => poeFundo(i, f)); est.maq.forEach((v, i) => maquinas[i].volta = tempo + v);
     msg(objetivo(), 7); return;
@@ -63,7 +63,7 @@ function novo(d, est) { // est: estado mandado pelo servidor
   for (const a of MONSTROS) bicho(...a); if (d == 2) for (const a of MONSTROS_SENIOR) bicho(...a); for (const a of COISAS) item(...a);
   calculaCampo(J.x, J.z); msg('Os bugs tomaram a sala. ' + objetivo(), 7);
 }
-function objetivo() { return J.venceu ? 'Saia pela porta vermelha, no canto sudeste.' : J.chefe ? 'Destrua a Tela Azul.' : J.cracha ? 'Abra o estúdio: porta azul no tablado, ao lado dos armários.' : J.chave ? 'Ache o crachá na sala do servidor, na parede leste do escritório.' : 'Ache a chave do servidor na mesa da diretoria: desça a escada, no canto nordeste.'; }
+function objetivo() { return J.venceu ? 'Saia pela porta vermelha, no canto sudeste.' : J.preso ? naSala(J.x, J.z) ? 'Derrote o Seu Chico: a porta só abre quando ele cair.' : 'O Seu Chico trancou a equipe lá dentro. Aperte E na porta azul para entrar na briga.' : J.cracha ? 'Abra a porta azul no tablado, ao lado dos armários: é o galpão do Seu Chico.' : J.chave ? 'Ache o crachá na sala do servidor, na parede leste do escritório.' : 'Ache a chave do servidor na mesa da diretoria: desça a escada, no canto nordeste.'; }
 
 // ---------- combate ----------
 function machuca(d, ox, oz) { if (J.hp <= 0 || J.imune > tempo || !(modo == 'jogo' || (rede.sala && modo == 'pausa'))) return; d *= DIF[dif].d; const a = Math.min(J.ar, d * .6); J.ar -= a; J.hp -= d - a; J.dor = .5; tremor = .25; som.toca('dor'); pisca('#c8102e', .32); if (rnd() < .15) fala(FALAS.dor); if (J.hp <= 0) { J.hp = 0; J.vy = 0; modo = 'morto'; J.tm = 0; if (rede.sala) { solta_(); mostra(); rede.envia({ t: 'cai' }); msg('Você caiu. A equipe segura as pontas: você volta em 6 segundos.', 6); } som.fala('Fim do expediente.'); } }
@@ -81,11 +81,17 @@ function ferir(e, d, fx = 0, fz = 0) {
   if (e.est == 'morto') return; if (rede.sala) { golpe(e, d, fx, fz); return; } e.hp -= d; solta(e.x, e.y + e.T.h * .55, e.z, [e.T.cor, '#1b1d2d', e.T.cor], Math.min(14, 4 + d / 4), 2.5); if (e.est == 'quieto') { e.est = 'caça'; som.toca(e.T.voz); }
   if (e.hp <= 0) {
     morre(e, true);
-    if (e.tipo == 'chefe') { venceuChefe(e); for (const b of bichos) if (b != e && b.x < 0 && b.z > 0 && b.z < 9 && b.est != 'morto') ferir(b, 999); onda('vitoria'); }
+    if (e.tipo == 'chefe') { venceuChefe(e); for (const b of bichos) if (b != e && naSala(b.x, b.z) && b.est != 'morto') ferir(b, 999); onda('vitoria'); }
     else if (rnd() < .5) item(rnd() < .5 ? 'grampos' : J.tem[1] ? 'graos' : 'cafe', e.x, e.z);
   } else if (e.tipo != 'chefe' ? rnd() < .55 : rnd() < .04) { e.est = 'dor'; e.t = .22; const n = Math.hypot(fx, fz) || 1; anda(e, fx / n * .15, fz / n * .15, e.T.r, 1, .4); }
 }
-function venceuChefe(e) { J.venceu = true; $('chefe').hidden = true; explode(e.x, e.y + 1.4, e.z, 0, 0); tremor = 1; fala('Render finalizado. Bom Natal.', true); msg('Tela Azul desligada. ' + objetivo(), 8); alerta = 0; som.tensao(false); }
+function tranca() { // fecha a porta do galpão; quem estava no vão vai para dentro
+  J.preso = true; const p = portas.find(p => p.nome == 'estudio'); p.abre = false; p.c.on = true; som.toca('porta'); if (Math.abs(J.x - p.x) < 1 && J.z > 8.2 && J.z < 9.4) J.z = 8.1;
+}
+function chicoFala(s) { // fala e cai na gargalhada
+  $('fala').textContent = `Seu Chico: “${s}” Rá, rá, rá!`; tFala = 6; if (J.chefe) J.chefe.riso = tempo + 4.5; let ja = false; const ri = () => { if (!ja) { ja = true; if (modo != 'inicio') som.toca('riso', Math.max(.5, J.chefe ? longe(J.chefe) : 1)); } }; som.fala(s, true, ri); setTimeout(ri, 5000);
+}
+function venceuChefe(e) { J.venceu = true; J.preso = false; portas.find(p => p.nome == 'estudio').abre = true; $('chefe').hidden = true; explode(e.x, e.y + 1.4, e.z, 0, 0); tremor = 1; chicoFala(CHICO.cai); msg('O Seu Chico liberou a porta. ' + objetivo(), 8); alerta = 0; som.tensao(false); }
 function explode(x, y, z, dano, raio_, alheio) { // alheio: outro jogador causou, o golpe nos monstros vem dele
   efeitos.push({ k: 'boom', t: 0, d: .35, x, y, z, m: sprite(icone.boom, planoC, 1, 1) }); solta(x, y, z, ['#f0542d', '#f6a01c', '#fff3b0', '#333'], 40, 6, .09); clarao.position.set(x, y, z); clarao.intensity = 3; tremor = Math.max(tremor, .5 * longe({ x, y, z })); som.toca('boom', .15 + longe({ x, y, z })); if (!raio_) return;
   if (!alheio) for (const e of bichos) { const d = Math.hypot(e.x - x, e.y + e.T.h / 2 - y, e.z - z); if (e.est != 'morto' && d < raio_ + e.T.r) ferir(e, dano * Math.max(.25, 1 - d / raio_), e.x - x, e.z - z); }
@@ -123,8 +129,9 @@ function segredo(k, s) { if (J.seg[k]) return; J.seg[k] = 1; J.pts += 500; som.t
 function usa() {
   const perto = (x, z, r = 1.7) => Math.hypot(J.x - x, J.z - z) < r;
   for (const p of portas) if (!p.abre && perto(p.x, p.z, 1.9)) {
-    if (p.nome == 'saida') { if (J.venceu) { if (rede.sala) rede.envia({ t: 'porta', n: 'saida' }); else vence(); return; } som.toca('nega'); msg('Trancada até a Tela Azul cair.'); return; }
-    if (p.nome == 'estudio' && !J.cracha) { som.toca('nega'); msg('Estúdio só com crachá. Ele está na sala do servidor, na parede leste.'); return; }
+    if (p.nome == 'saida') { if (J.venceu) { if (rede.sala) rede.envia({ t: 'porta', n: 'saida' }); else vence(); return; } som.toca('nega'); msg('Trancada até o Seu Chico cair.'); return; }
+    if (p.nome == 'estudio' && J.preso) { if (naSala(J.x, J.z)) { som.toca('nega'); msg('Trancada! Só sai quem derrotar o Seu Chico.'); } else { J.x = p.x; J.z = 7.9; J.y = PISO2; J.vx = J.vz = 0; som.toca('porta'); msg('Você entrou, e a porta trancou de novo.', 3); } return; }
+    if (p.nome == 'estudio' && !J.cracha) { som.toca('nega'); msg('Equipamento só com crachá. Ele está na sala do servidor, na parede leste.'); return; }
     if (p.nome == 'servidor' && !J.chave) { som.toca('nega'); msg('Trancada. A chave está na mesa da diretoria, no andar de baixo.'); return; }
     p.abre = true; som.toca('porta'); if (rede.sala) rede.envia({ t: 'porta', n: p.nome }); return;
   }
@@ -161,6 +168,7 @@ function dispara(e, ang = 0, alt = 0) { const y = e.y + e.T.h * .5, a = J.x - e.
 function pensa(e, dt) {
   if (rede.sala && e.est != 'morto') { segue(e, dt); return; }
   const T_ = e.T, dx = J.x - e.x, dz = J.z - e.z, d = Math.hypot(dx, dz) || .01; e.t -= dt; e.f += dt; let q = 0;
+  if (e.tipo == 'chefe' && e.est != 'morto' && J.hp > 0 && (e.papo = (e.papo ?? 8) - dt) < 0) { e.papo = rnd(9, 14); chicoFala(CHICO.provoca[rnd(CHICO.provoca.length) | 0]); }
   if (e.est == 'morto') { e.vy -= 12 * dt; const g = terreno(e.x, e.z); e.y = Math.max(g, e.y + e.vy * dt); q = e.t > -.12 ? 3 : 4; }
   else if (e.est == 'quieto') { if (d < 15 && ve(e, e.y + T_.h * .7, J, J.y + 1.5)) { e.est = 'caça'; som.toca(T_.voz); e.cd = rnd(.6, 1.6); } q = Math.sin(e.f * 3) > 0 ? 1 : 0; }
   else if (e.est == 'dor') { q = 3; if (e.t <= 0) e.est = 'caça'; }
@@ -172,20 +180,22 @@ function pensa(e, dt) {
       e.est = 'caça'; e.cd = e.tipo == 'bug' ? .7 : e.tipo == 'chefe' ? rnd(1.1, 1.9) : rnd(1.6, 3);
     }
   } else {
-    e.cd -= dt; q = (e.f * (T_.voa ? 9 : 5) | 0) % 2; const v = d < 16 && ve(e, e.y + T_.h * .6, J, J.y + 1.3), min = e.tipo == 'bug' ? .95 : e.tipo == 'chefe' ? 3 : 3.2;
+    e.cd -= dt; q = (e.f * (T_.voa ? 9 : 5) | 0) % 2; const v = d < (e.tipo == 'chefe' ? 40 : 16) && ve(e, e.y + T_.h * .6, J, J.y + 1.3), min = e.tipo == 'bug' ? .95 : e.tipo == 'chefe' ? 3 : 3.2;
     if (e.tipo == 'bug' && d < 1.25 && e.cd <= 0) { e.est = 'ataque'; e.t = .22; som.toca('bug'); } else if (T_.alc && v && d < T_.alc && e.cd <= 0) { e.est = 'ataque'; e.t = e.tipo == 'chefe' ? .55 : .45; e.rep = e.hp < e.max * .5 ? 1 : 0; if (rnd() < .5) som.toca(T_.voz); }
     if (d > min || !v) { const r = v && d < 2.2 ? [dx / d, dz / d] : rumo(e.x, e.z, T_.voa) || (v ? [dx / d, dz / d] : null); if (r) { const s = T_.vel * (e.tipo == 'chefe' && e.hp < e.max * .35 ? 1.6 : 1) * dt, l = T_.voa ? Math.sin(e.f * 2 + e.s) * .6 : 0; if (!anda(e, (r[0] - r[1] * l) * s, (r[1] + r[0] * l) * s, e.tipo == 'chefe' ? .4 : .22, T_.voa ? .5 : 1, .4)) anda(e, r[0] * s, r[1] * s, .15, .6, .4); } }
     else { const l = Math.sin(e.f * .8 + e.s) > 0 ? 1 : -1; anda(e, -dz / d * l * T_.vel * .55 * dt, dx / d * l * T_.vel * .55 * dt, .3, 1, .4); }
-    if (e.tipo == 'chefe') { const f = e.hp < e.max * .35 ? 2 : e.hp < e.max * .7 ? 1 : 0; if (f > e.fase) { e.fase = f; som.toca('chefe'); msg(f == 1 ? 'A Tela Azul está invocando bugs.' : 'Ela travou de raiva. Falta pouco!'); onda('fase' + f); item('graos', -1.2, 5.5); item('cafe', -1.2, 2.2); } }
+    if (e.tipo == 'chefe') { const f = e.hp < e.max * .35 ? 2 : e.hp < e.max * .7 ? 1 : 0; if (f > e.fase) { e.fase = f; e.papo = 9; faseChefe(f); onda('fase' + f); for (const a of CHICO.ajuda) item(...a); } e.x = Math.min(e.x, CHICO.limite); }
   }
   if (e.est != 'morto') { for (const o of bichos) if (o != e && o.est != 'morto') { const a = e.x - o.x, b = e.z - o.z, k = Math.hypot(a, b), r = T_.r + o.T.r; if (k < r && k > .01) anda(e, a / k * (r - k) * .3, b / k * (r - k) * .3, .2, .6, .4); } const g = T_.voa ? Math.min(0, terreno(e.x, e.z)) + 1.5 + Math.sin(e.f * 2.4 + e.s) * .22 : chao(e.x, e.y, e.z, .1, .4); e.y += (g - e.y) * Math.min(1, dt * 12); }
   veste(e, q);
 }
 function veste(e, q) {
+  if (e.tipo == 'chefe' && q < 4) { const r = e.riso > tempo; if (r && q < 2) q = (tempo * 7 | 0) % 2 ? 5 : 1; const k = r && !calmo ? Math.abs(Math.sin(tempo * 16)) * .05 : 0; e.m.scale.set(e.T.w * (1 + k), e.T.h * (1 - k), 1); }
   e.m.material.map = quadros[e.tipo][q]; e.m.position.set(e.x, e.y - (q == 4 ? .03 * e.T.h : 0), e.z); e.m.rotation.y = Math.atan2(cam.position.x - e.x, cam.position.z - e.z);
 }
 
-function chegaChefe(c) { J.chefe = c; $('chefe').hidden = modo != 'jogo'; som.toca('chefe'); som.tensao(true); solta(-8.6, 1.5, 4.4, ['#3f8cff', '#fff'], 80, 6, .08); fala('Já tentou desligar e ligar de novo?', true); msg('Destrua a Tela Azul.', 5); }
+function faseChefe(f) { som.toca('chefe'); chicoFala(CHICO.fase[f - 1]); msg(f == 1 ? 'O Seu Chico chamou reforço.' : 'Agora ele ficou bravo de verdade. Falta pouco!'); }
+function chegaChefe(c) { J.chefe = c; $('chefe').hidden = modo != 'jogo'; som.toca('chefe'); som.tensao(true); solta(CHICO.x, 2, CHICO.z, ['#f08a24', '#fff'], 80, 6, .08); tranca(); chicoFala(CHICO.entra); msg('A porta trancou! ' + objetivo(), 6); }
 
 // ---------- passo do jogo ----------
 function passoJogo(dt) {
@@ -198,12 +208,12 @@ function passoJogo(dt) {
     if (ny <= ch) { if (J.chao || J.vy < 0) { J.y = ch > J.y ? Math.min(ch, J.y + dt * 6) : J.chao && J.y - ch < .4 ? Math.max(ch, J.y - dt * 6) : ch; J.vy = 0; J.chao = true; } else J.y = ny; } else if (J.y + 1.7 > teto(J.x, J.z) && J.vy > 0) J.vy = 0; else { J.y = ny; if (ny > ch + .05) J.chao = false; }
     J.bob += Math.hypot(J.vx, J.vz) * dt * 1.7 * (J.chao ? 1 : 0); if (tecla.fogo || tecla.ControlLeft || tecla.ControlRight) atira();
     for (const i of itens) if (!i.fora && Math.hypot(i.x - J.x, i.z - J.z) < (i.k == 'cracha' || i.k == 'chave' ? 1.35 : .75) && Math.abs(i.y - J.y) < 1.2) encosta(i); itens = itens.filter(i => !i.fora);
-    if (J.z > 13.4 && J.x < .5) segredo('natal', 'o depósito de Natal, atrás do festão verde.');
-    if (!rede.sala && !J.chefe && J.x < -.8 && J.z > 0 && J.z < 8) { const c = bicho('chefe', -8.6, 4.4, true); c.cd = 1.8; chegaChefe(c); }
+    if (J.z > 13.4 && J.x < .5 && J.x > -5) segredo('natal', 'o depósito de Natal, atrás do festão verde.');
+    if (!rede.sala && !J.chefe && J.x < -.4 && J.z > 0 && J.z < 7.6) { const c = bicho('chefe', CHICO.x, CHICO.z, true); c.cd = 1.8; chegaChefe(c); }
   } else if (modo == 'morto') { J.tm += dt; J.olho = Math.max(.25, J.olho - dt * 1.6); if (J.tm > 1.8 && !rede.sala) encerra(false); }
   if (!rede.sala && (tCampo -= dt) < 0) { tCampo = .25; calculaCampo(J.x, J.z); }
   for (const e of bichos) pensa(e, dt);
-  for (const p of portas) if (p.abre && p.a < 1) { p.a = Math.min(1, p.a + dt * 1.5); p.m.position.y = p.y0 + p.a * (p.h - .06); if (p.a > .75) p.c.on = false; }
+  for (const p of portas) if (p.abre && p.a < 1) { p.a = Math.min(1, p.a + dt * 1.5); p.m.position.y = p.y0 + p.a * (p.h - .06); if (p.a > .75) p.c.on = false; } else if (!p.abre && p.a > 0) { p.a = Math.max(0, p.a - dt * 4); p.m.position.y = p.y0 + p.a * (p.h - .06); }
   for (const s of soltos) {
     const a = s.x - J.x, b = s.z - J.z, d = Math.hypot(a, b); if (d < s.r + .28 && d > .01 && Math.abs(J.y - s.y) < .4) { s.vx += a / d * dt * 40; s.vz += b / d * dt * 40; } for (const e of bichos) if (!e.T.voa && e.est == 'caça') { const u = s.x - e.x, w = s.z - e.z, k = Math.hypot(u, w); if (k < s.r + e.T.r && k > .01) { s.vx += u / k * dt * 25; s.vz += w / k * dt * 25; } }
     const v = Math.hypot(s.vx, s.vz); if (v > .02) { if (v > 9) { s.vx *= 9 / v; s.vz *= 9 / v; } const y = s.y + .1, l = s.lim; if (!bloqueia(s.x, y, s.z, s.r * .6, .4, 0)) { if (bloqueia(s.x + s.vx * dt, y, s.z, s.r * .6, .4, 0)) s.vx *= -.5; if (bloqueia(s.x, y, s.z + s.vz * dt, s.r * .6, .4, 0)) s.vz *= -.5; } s.x = Math.min(l[2], Math.max(l[0], s.x + s.vx * dt)); s.z = Math.min(l[3], Math.max(l[1], s.z + s.vz * dt)); const k = Math.max(0, 1 - dt * 3); s.vx *= k; s.vz *= k; s.vr *= k; s.m.position.set(s.x, s.y, s.z); s.m.rotation.y += (s.vr + s.vx) * dt; }
@@ -263,13 +273,13 @@ const chegou = {
   comeca(m) { comecaRede(m.estado); msg(m.por + ' começou outra rodada. ' + objetivo(), 6); },
   chegou(m) { poeColega(m.id, m.nome); msg(m.nome + ' entrou na sala.', 3); som.toca('pega'); }, saiu(m) { msg(quem(m.id) + ' saiu.', 3); tiraColega(m.id); },
   placar(m) { placar = m.j; }, voz(m) { const e = porId.get(m.b); if (e) som.toca(e.T.voz, longe(e)); },
-  morreu(m) { mortos.add(m.b); const e = porId.get(m.b); if (!e) return; porId.delete(m.b); if (e.tipo == 'chefe') J.chefe = e, e.hp = 0; morre(e, m.por == rede.id); }, venceu() { venceuChefe(J.chefe || { x: -5, y: PISO2, z: 4.4 }); },
+  morreu(m) { mortos.add(m.b); const e = porId.get(m.b); if (!e) return; porId.delete(m.b); if (e.tipo == 'chefe') J.chefe = e, e.hp = 0; morre(e, m.por == rede.id); }, venceu() { venceuChefe(J.chefe || { x: CHICO.x, y: PISO2, z: CHICO.z }); },
   tiro(m) { const T_ = Object.values(TIPOS)[m.b], [x, y, z, vx, vy, vz] = m.p, s = T_.alc == 30 ? .5 : .36; tiros.push({ x, y, z, vx, vy, vz, dano: T_.dano, v: 5, m: sprite(icone[T_.tiro], planoC, s, s) }); som.toca('tiroini', longe({ x, y, z })); },
   morde(m) { som.toca('bug'); machuca(m.d); }, portal(m) { portal(0, m.x, m.z, m.d); }, item(m) { const [id, k, x, z, y] = m.i; item(k, x, z, y, id); },
   pegou(m) { const i = itens.find(i => i.id == m.i); if (!i) return; if (m.por == rede.id) pega(i); if (!i.fora) { tira(i.m); i.fora = 1; } itens = itens.filter(i => !i.fora); },
   chave(m) { if (m.por != rede.id) { J.chave = true; som.toca('arma'); msg(quem(m.por) + ' achou a chave. ' + objetivo(), 7); } }, cracha(m) { if (m.por != rede.id) { achouCracha(); som.toca('arma'); msg(quem(m.por) + ' achou o crachá. ' + objetivo(), 7); } },
   porta(m) { const p = portas.find(p => p.nome == m.n); if (p && !p.abre) { p.abre = true; som.toca('porta', longe({ x: p.x, y: J.y, z: p.z })); } }, quebra(m) { const a = alvos[m.i]; if (a && a.hp > 0) quebra(a, true); },
-  chefe(m) { chegaChefe(porId.get(m.b) || bichoRede(m.b, 'chefe', -8.6, PISO2, 4.4)); }, fase(m) { som.toca('chefe'); msg(m.f == 1 ? 'A Tela Azul está invocando bugs.' : 'Ela travou de raiva. Falta pouco!'); },
+  chefe(m) { chegaChefe(porId.get(m.b) || bichoRede(m.b, 'chefe', CHICO.x, PISO2, CHICO.z)); }, fase(m) { faseChefe(m.f); }, chico(m) { if (CHICO.provoca[m.i]) chicoFala(CHICO.provoca[m.i]); },
   fundo(m) { poeFundo(m.i, m.f); }, maq(m) { cafezinho(m.i, m.por == rede.id); }, caiu(m) { if (m.id != rede.id) msg(quem(m.id) + ' caiu. Volta em 6 segundos.', 3); },
   renasce() { Object.assign(J, INICIO, { hp: 100, vx: 0, vy: 0, vz: 0, olho: 1.6, dor: 0, pit: 0, imune: tempo + 3 }); J.am[0] = Math.max(J.am[0], 60); modo = 'jogo'; mostra(); trava(true); msg('De volta ao trabalho. ' + objetivo(), 4); },
   fim(m) { placar = m.placar; tempo = m.tempo; if (m.v) som.toca('fim'); encerra(m.v); },
@@ -295,7 +305,7 @@ function painel() {
   escreve('hp', Math.ceil(J.hp)); escreve('ar', Math.ceil(J.ar)); escreve('am', J.am[J.arma]); escreve('an', ARMAS[J.arma].nome); escreve('pt', J.pts); $('cracha').className = J.cracha ? 'tem' : ''; $('chaveh').className = J.chave ? 'tem' : ''; if (rede.sala) escreve('rede', `Sala ${rede.sala} · ${colegas.size + 1} na equipe · ${rede.anfitriao ? 'anfitrião' : rede.ping + ' ms'}`); desenhaCara(cg, J.hp, J.dor > 0, J.riso > 0); $('flash').style.opacity = calmo ? fl * .4 : fl; if (J.chefe) $('chefeb').style.width = Math.max(0, J.chefe.hp / J.chefe.max * 100) + '%'; if (tFala <= 0) escreve('fala', ''); if (tMsg <= 0) escreve('msg', objetivo());
   og.clearRect(0, 0, W, H); if (modo != 'jogo') return; if (J.chute > 0) desenhaChute(og, 1 - J.chute / .4, W, H); desenhaArma(og, J.arma, J.tiro, calmo ? 0 : J.bob, W, H);
   const cx = W >> 1, cy = H >> 1; og.fillStyle = '#f6cf1c'; for (const [a, b, c, d] of [[-6, 0, 3, 1], [4, 0, 3, 1], [0, -6, 1, 3], [0, 4, 1, 3]]) og.fillRect(cx + a, cy + b, c, d);
-  if (mapaOn) { const bx = J.z < -.3, [mx, mz, mw, mh] = bx ? [-.6, -21.6, 31.2, 21.6] : [-12, -.8, 43, 24.6], aqui = z => z < -.3 == bx, e = Math.min((W - 20) / mw, (H - 20) / mh), px = x => (W - mw * e) / 2 + (x - mx) * e, pz = z => (H - mh * e) / 2 + (z - mz) * e, p0 = bx ? PB : 0; og.fillStyle = '#0f1033d8'; og.fillRect(0, 0, W, H); for (const c of colis) if (aqui((c.z0 + c.z1) / 2) && c.on && c.x1 - c.x0 + c.z1 - c.z0 < 47 && (c.esc || (c.y1 - p0 > .5 && c.y0 - p0 < 1.6))) { og.fillStyle = c.esc ? '#1f8a3b' : c.y1 - p0 > 2.1 ? '#f4f1ea' : '#6f76b8'; og.fillRect(px(c.x0), pz(c.z0), Math.max(1, (c.x1 - c.x0) * e), Math.max(1, (c.z1 - c.z0) * e)); } const pt = (x, z, c, r = 2) => { if (!aqui(z)) return; og.fillStyle = c; og.fillRect(px(x) - r, pz(z) - r, r * 2, r * 2); }; pt(24, 12, '#c81d5a', 3); pt(-2, 8.85, '#1f6fc4', 3); if (!J.chave) { pt(26.8, -4.2, '#f6cf1c', 3); pt(22.2, .3, '#54d46a', 3); } else if (!J.cracha) pt(29.2, 6, '#f6cf1c', 3); for (const q of maquinas) pt(q.x, q.z, '#b8742c', 1.5); for (const c of colegas.values()) pt(c.x, c.z, CORES[c.id % 8], 2.5); for (const b of bichos) if (b.est != 'morto' && b.est != 'quieto') pt(b.x, b.z, '#f0542d', 1.5); og.save(); og.translate(px(J.x), pz(J.z)); og.rotate(-J.yaw); P(og, '#54d46a', [[0, -6], [4, 4], [-4, 4]]); og.restore();
+  if (mapaOn) { const bx = J.z < -.3, [mx, mz, mw, mh] = bx ? [-.6, -21.6, 31.2, 21.6] : [-31, -.8, 62, 24.6], aqui = z => z < -.3 == bx, e = Math.min((W - 20) / mw, (H - 20) / mh), px = x => (W - mw * e) / 2 + (x - mx) * e, pz = z => (H - mh * e) / 2 + (z - mz) * e, p0 = bx ? PB : 0; og.fillStyle = '#0f1033d8'; og.fillRect(0, 0, W, H); for (const c of colis) if (aqui((c.z0 + c.z1) / 2) && c.on && c.x1 - c.x0 + c.z1 - c.z0 < 47 && (c.esc || (c.y1 - p0 > .5 && c.y0 - p0 < 1.6))) { og.fillStyle = c.esc ? '#1f8a3b' : c.y1 - p0 > 2.1 ? '#f4f1ea' : '#6f76b8'; og.fillRect(px(c.x0), pz(c.z0), Math.max(1, (c.x1 - c.x0) * e), Math.max(1, (c.z1 - c.z0) * e)); } const pt = (x, z, c, r = 2) => { if (!aqui(z)) return; og.fillStyle = c; og.fillRect(px(x) - r, pz(z) - r, r * 2, r * 2); }; pt(24, 12, '#c81d5a', 3); pt(-2, 8.85, '#1f6fc4', 3); if (!J.chave) { pt(26.8, -4.2, '#f6cf1c', 3); pt(22.2, .3, '#54d46a', 3); } else if (!J.cracha) pt(29.2, 6, '#f6cf1c', 3); for (const q of maquinas) pt(q.x, q.z, '#b8742c', 1.5); for (const c of colegas.values()) pt(c.x, c.z, CORES[c.id % 8], 2.5); for (const b of bichos) if (b.est != 'morto' && b.est != 'quieto') pt(b.x, b.z, '#f0542d', 1.5); og.save(); og.translate(px(J.x), pz(J.z)); og.rotate(-J.yaw); P(og, '#54d46a', [[0, -6], [4, 4], [-4, 4]]); og.restore();
     if (rede.sala) placar.forEach(([id, p, m, g], i) => { R(og, '#0f1033', 4, 4 + i * 11, 118, 10); T(og, CORES[id % 8], `${quem(id)}  ${p} pts  ${m} ✕  ${g} ms`, 6, 12 + i * 11, '8px sans-serif'); });
   }
 }
@@ -346,5 +356,5 @@ function quadro(dt) {
   ren.render(cena, cam);
 }
 novo(1); mostra('inicio'); let ant = performance.now(); (function laco(t) { requestAnimationFrame(laco); if (window.__teste) return; const dt = Math.max(0, (t || ant) - ant) / 1000; ant = t || ant; quadro(dt); })();
-window.prazoFatal = { quadro, passoJogo, comeca, usa, atira, bicho, campo, colegas, rede, get itens() { return itens; }, get J() { return J; }, get bichos() { return bichos; }, get modo() { return modo; }, tecla, portas, portal, ferir };
+window.prazoFatal = { quadro, passoJogo, comeca, usa, atira, bicho, campo, colegas, rede, get itens() { return itens; }, get J() { return J; }, get bichos() { return bichos; }, get modo() { return modo; }, get tempo() { return tempo; }, tecla, portas, portal, ferir };
 }
