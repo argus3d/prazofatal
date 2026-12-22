@@ -43,49 +43,24 @@ jobs:
           sed -i -E "s#(<meta name=\"servidor\" content=\")#\1$WS_URL#; s#(src=\"[a-z]+\.js)\"#\1?v=$V\"#" site/index.html
           grep -E 'servidor"|script src' site/index.html
 
-      # O Hostinger às vezes derruba a conexão no meio (ECONNRESET): até 3 tentativas, com pausa entre elas.
-      - name: Enviar por FTP (tentativa 1)
-        id: ftp1
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ env.PASTA }}
-          local-dir: ./site/
-          timeout: 120000
-          log-level: standard
-
-      - if: steps.ftp1.outcome == 'failure'
-        run: sleep 30
-
-      - name: Enviar por FTP (tentativa 2)
-        id: ftp2
-        if: steps.ftp1.outcome == 'failure'
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ env.PASTA }}
-          local-dir: ./site/
-          timeout: 120000
-          log-level: standard
-
-      - if: steps.ftp2.outcome == 'failure'
-        run: sleep 60
-
-      - name: Enviar por FTP (tentativa 3)
-        id: ftp3
-        if: steps.ftp2.outcome == 'failure'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ env.PASTA }}
-          local-dir: ./site/
-          timeout: 120000
-          log-level: standard
+      # O Hostinger derruba conexões no meio (ECONNRESET). A FTP-Deploy-Action recomeça tudo a cada queda;
+      # aqui vai um arquivo por conexão e só o que falhou é repetido. O index.html vai depois dos .js que ele usa.
+      - name: Enviar por FTP, arquivo por arquivo
+        env:
+          S: ${{ secrets.FTP_SERVER }}
+          U: ${{ secrets.FTP_USERNAME }}
+          P: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          esc () { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+          envia () { # a senha entra pela entrada padrão, fora da linha de comando
+            printf 'user = "%s:%s"\n' "$(esc "$U")" "$(esc "$P")" |
+              curl -sS -K - --ftp-pasv --disable-epsv --ftp-create-dirs --connect-timeout 15 --max-time 60 -T "site/$1" "ftp://$S/%2F${PASTA#/}$1"
+          }
+          for f in dados.js arte.js mapa.js som.js rede.js jogo.js index.html .htaccess; do
+            ok=
+            for n in 1 2 3 4 5 6 7 8; do
+              if envia "$f"; then ok=1; echo "$f enviado (tentativa $n)"; break; fi
+              echo "$f falhou (tentativa $n)"; sleep $((n * 2))
+            done
+            [ -n "$ok" ] || { echo "::error::Não consegui enviar $f"; exit 1; }
+          done
