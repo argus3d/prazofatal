@@ -3,7 +3,7 @@
 // Os dados do jogo NÃO passam por aqui. Cada sala é um arquivo em .salas/ e some depois de 15 minutos sem uso.
 declare(strict_types=1);
 // MAX_JOG conta todas as entradas na sala, inclusive de quem saiu e voltou; o limite de 4 ao mesmo tempo é do rede.js.
-const PASTA = __DIR__ . '/.salas', TRAVA = "<?php exit; ?>\n", VALE = 900, MAX_JOG = 60, MAX_SALAS = 200, MAX_MSG = 60;
+const PASTA = __DIR__ . '/.salas', TRAVA = "<?php exit; ?>\n", VALE = 900, MAX_JOG = 60, MAX_SALAS = 200, MAX_MSG = 60, SUMIU = 25; // SUMIU: segundos sem notícia de quem criou até a sala sair da lista
 
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
 function sai(array $r, int $st = 200): never { http_response_code($st); echo json_encode($r, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
@@ -30,6 +30,15 @@ if (($p['t'] ?? '') === 'cria') {
     erro('Não consegui criar a sala.', 500);
 }
 
+if (($p['t'] ?? '') === 'lista') { // só as salas que quem criou deixou abertas e que ainda dão sinal de vida
+    $r = []; foreach (glob(PASTA . '/*.php') ?: [] as $a) {
+        if (time() - (int) @filemtime($a) > SUMIU || !($f = @fopen($a, 'r'))) continue;
+        flock($f, LOCK_SH); $s = json_decode(substr((string) stream_get_contents($f), strlen(TRAVA)), true); fclose($f);
+        if (is_array($s['info'] ?? null) && time() - $s['vivo'] <= SUMIU) $r[] = [basename($a, '.php'), $s['info'][0], 4, $s['info'][1], $s['info'][2]];
+    }
+    usort($r, fn($x, $y) => [$x[1] >= 4, $x[0]] <=> [$y[1] >= 4, $y[0]]); sai(['l' => array_slice($r, 0, 50)]);
+}
+
 $c = is_string($p['sala'] ?? null) ? strtoupper($p['sala']) : ''; if (!preg_match('/^[A-Z]{4}$/D', $c)) erro('O código tem 4 letras.');
 $a = PASTA . "/$c.php"; if (!is_file($a) || time() - (int) filemtime($a) > VALE || !($f = @fopen($a, 'r+'))) erro('Não achei essa sala. Confira o código.', 404);
 flock($f, LOCK_EX); $s = json_decode(substr((string) stream_get_contents($f), strlen(TRAVA)), true); if (!is_array($s)) erro('Sala com defeito. Crie outra.', 500);
@@ -45,7 +54,13 @@ switch ($p['t'] ?? '') {
         $s['msg'][] = ['n' => ++$s['n'], 'de' => $eu, 'para' => $para, 'd' => $p['d']]; grava($f, $s); sai(['ok' => 1]);
     case 'le': // entrega e apaga
         $m = []; $resto = []; foreach ($s['msg'] as $x) if ($x['para'] === $eu) $m[] = ['de' => $x['de'], 'd' => $x['d']]; else $resto[] = $x;
-        if ($m) { $s['msg'] = $resto; grava($f, $s); } elseif (time() - (int) filemtime($a) > 60) touch($a);
+        $muda = false;
+        if ($eu === 0 && is_array($i = $p['info'] ?? null)) { // quem criou anuncia a sala: [jogadores, dificuldade, nome], ou nada se for só por convite
+            $nome = is_string($i['nome'] ?? null) && preg_match('/^.{1,14}/u', $i['nome'], $g) ? $g[0] : 'Estagiário';
+            $info = ($i['aberta'] ?? false) === true ? [max(1, min(4, (int) ($i['n'] ?? 1))), max(0, min(2, (int) ($i['dif'] ?? 0))), $nome] : null;
+            if ($info !== ($s['info'] ?? null) || time() - ($s['vivo'] ?? 0) > 6) { $s['info'] = $info; $s['vivo'] = time(); $muda = true; }
+        }
+        if ($m || $muda) { $s['msg'] = $resto; grava($f, $s); } elseif (time() - (int) filemtime($a) > 60) touch($a);
         sai(['m' => $m]);
 }
 erro('Pedido inválido.');

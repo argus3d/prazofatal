@@ -14,7 +14,7 @@ Há dois modos. O jogo é o mesmo; muda quem roda a partida.
 | Jogadores por sala | 4 | 8 |
 | Se quem criou sair | A partida acaba | A partida continua |
 
-- **Pela internet:** abra o site, **Jogar em equipe**, crie a sala e passe o código (ou o convite, no menu de pausa).
+- **Pela internet:** abra o site, **Jogar em equipe** e entre em uma das salas abertas, ou crie a sua. Sala fora da lista: desmarque a opção ao criar e passe o código (ou o convite, no menu de pausa).
 - **Rede local com o servidor PHP:** rode `iniciar.bat` (PHP 8.2+) e use o endereço que aparece.
 - **Solo:** abra `index.html`.
 - Não conecta? `teste.html` mostra se a rede permite ligação direta. Redes muito fechadas precisariam de um retransmissor (TURN), que não está configurado.

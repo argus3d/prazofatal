@@ -60,7 +60,7 @@ const rede = (() => {
     const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'])); passo = new Worker(url); URL.revokeObjectURL(url);
     passo.onmessage = () => {
       const t = performance.now(); if (!sala) return; sala.tick(Math.min(.1, (t - ant) / 1000)); ant = t; for (const c of cli) if (t - c.visto > 15000) tira(c);
-      if (t > prox && !lendo) { prox = t + (sala.jog.size >= MAX ? 6000 : 1500); lendo = true; api({ t: 'le', ...s }).then(r => { for (const x of r.m) atende(x, s); }, () => { }).finally(() => { lendo = false; }); }
+      if (t > prox && !lendo) { prox = t + (sala.jog.size >= MAX ? 6000 : 1500); lendo = true; api({ t: 'le', ...s, info: { aberta: m.aberta !== false, n: sala.jog.size, dif: sala.dif, nome: sala.jog.get(0)?.nome } }).then(r => { for (const x of r.m) atende(x, s); }, () => { }).finally(() => { lendo = false; }); }
     };
     sala.evento(meu, m);
   }
@@ -89,6 +89,7 @@ const rede = (() => {
     sala: null, id: 0, ping: 0, direto: DIRETO, conecta, get anfitriao() { return !!sala; }, get ligada() { return !!ws && ws.readyState == 1; }, ouve: h => { H = h; }, horaMonstros: () => rel.hora(50),
     envia(m) {
       if (DIRETO && m.t == 'entra') { if (ocupado) return; (m.sala ? visita(m) : hospeda(m)).catch(e => { encerra(); H.evento({ t: 'erro', m: e.message }); }); return; }
+      if (DIRETO && m.t == 'lista') { if (!ocupado) api(m).then(r => H.evento({ t: 'salas', l: r.l }), () => H.evento({ t: 'salas', l: null })); return; }
       if (DIRETO && m.t == 'sai') { encerra(); return; } manda(JSON.stringify(m));
     },
     estado(J, caido) { const b = new DataView(new ArrayBuffer(16)); b.setUint8(0, 1); b.setUint32(1, performance.now(), true); b.setInt16(5, i16(J.x), true); b.setInt16(7, i16(J.y), true); b.setInt16(9, i16(J.z), true); b.setUint16(11, giro(J.yaw), true); b.setInt8(13, Math.round(J.pit * 90)); b.setUint8(14, J.arma | (caido ? 4 : 0)); b.setUint8(15, Math.min(255, Math.ceil(J.hp))); manda(b.buffer); },
